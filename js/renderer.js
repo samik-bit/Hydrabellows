@@ -636,26 +636,11 @@ HB.Renderer = class Renderer {
 
   drawPlayingScreen(stateData, time) {
     const ctx = this.ctx;
-    this.clearBackground(time);
-
-    // Subtle arena grid
-    ctx.save();
-    ctx.strokeStyle = "rgba(45, 212, 191, 0.06)";
-    ctx.lineWidth = 1;
-    const step = 64;
-    for (let x = step; x < this.w; x += step) {
-      ctx.beginPath();
-      ctx.moveTo(x, 0);
-      ctx.lineTo(x, this.h);
-      ctx.stroke();
+    if (stateData.environment) {
+      stateData.environment.render(ctx, time);
+    } else {
+      this.clearBackground(time);
     }
-    for (let y = step; y < this.h; y += step) {
-      ctx.beginPath();
-      ctx.moveTo(0, y);
-      ctx.lineTo(this.w, y);
-      ctx.stroke();
-    }
-    ctx.restore();
 
     this.drawEmbers(stateData.embers);
 

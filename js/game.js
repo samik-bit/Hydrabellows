@@ -224,15 +224,16 @@
       },
     };
 
-    // Playing state (interactive foundation)
+    // Playing state (braided delta aqueduct arena)
     const playingState = {
-      embers: createEmbers(28),
-      player: { x: WIDTH / 2, y: HEIGHT / 2, speed: 340 },
+      environment: new HB.AqueductEnvironment(),
+      embers: createEmbers(18),
+      player: { x: WIDTH / 2, y: HEIGHT / 2 + 24, speed: 340 },
       bellowsBoost: false,
       levelName: LEVELS[0].name,
       enter() {
         this.player.x = WIDTH / 2;
-        this.player.y = HEIGHT / 2;
+        this.player.y = HEIGHT / 2 + 24;
         this.levelName = titleState.selectedLevel.name;
       },
       update(dt, eng) {
@@ -262,6 +263,7 @@
         this.player.x = Math.max(70, Math.min(WIDTH - 70, this.player.x + dx * speed * dt));
         this.player.y = Math.max(120, Math.min(HEIGHT - 70, this.player.y + dy * speed * dt));
 
+        this.environment.update(dt);
         updateParticles(this.embers, dt);
       },
       render(renderer, eng) {

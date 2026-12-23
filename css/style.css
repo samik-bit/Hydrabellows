@@ -1,0 +1,89 @@
+:root {
+  --bg-deep: #0b0e14;
+  --bg-vignette: #151b26;
+  --frame-border: rgba(255, 166, 77, 0.28);
+  --frame-shadow: rgba(0, 0, 0, 0.65);
+  --text-light: #f4ece1;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+html,
+body {
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background: radial-gradient(circle at center, var(--bg-vignette) 0%, var(--bg-deep) 75%);
+  color: var(--text-light);
+  font-family: "Segoe UI", system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+#game-shell {
+  width: 100vw;
+  height: 100vh;
+  height: 100dvh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: clamp(0px, 1.5vw, 18px);
+}
+
+#canvas-stage {
+  position: relative;
+  width: min(100%, calc(100dvh * 16 / 9));
+  aspect-ratio: 16 / 9;
+  max-width: 1280px;
+  max-height: 720px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 10px;
+  overflow: hidden;
+  border: 1px solid var(--frame-border);
+  box-shadow:
+    0 24px 64px var(--frame-shadow),
+    0 0 0 1px rgba(255, 255, 255, 0.04) inset;
+  background: #0d1117;
+}
+
+#game-canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  outline: none;
+  touch-action: none;
+  cursor: pointer;
+}
+
+.noscript-message {
+  position: fixed;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--bg-deep);
+  color: var(--text-light);
+  font-size: 1.1rem;
+  text-align: center;
+  padding: 2rem;
+}
+
+@media (max-width: 720px) {
+  #game-shell {
+    padding: 0;
+  }
+
+  #canvas-stage {
+    border-radius: 0;
+    border-left: none;
+    border-right: none;
+  }
+}

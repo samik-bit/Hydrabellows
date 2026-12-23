@@ -224,16 +224,13 @@
       },
     };
 
-    // Playing state (braided delta aqueduct arena)
+    // Playing state (braided delta aqueduct arena with interactive air bladders)
     const playingState = {
       environment: new HB.AqueductEnvironment(),
-      embers: createEmbers(18),
-      player: { x: WIDTH / 2, y: HEIGHT / 2 + 24, speed: 340 },
-      bellowsBoost: false,
+      bladders: new HB.AirBladderSystem(),
+      embers: createEmbers(16),
       levelName: LEVELS[0].name,
       enter() {
-        this.player.x = WIDTH / 2;
-        this.player.y = HEIGHT / 2 + 24;
         this.levelName = titleState.selectedLevel.name;
       },
       update(dt, eng) {
@@ -244,26 +241,8 @@
           return;
         }
 
-        let dx = 0;
-        let dy = 0;
-        if (input.isDown("ArrowLeft") || input.isDown("KeyA")) dx -= 1;
-        if (input.isDown("ArrowRight") || input.isDown("KeyD")) dx += 1;
-        if (input.isDown("ArrowUp") || input.isDown("KeyW")) dy -= 1;
-        if (input.isDown("ArrowDown") || input.isDown("KeyS")) dy += 1;
-
-        if (dx !== 0 && dy !== 0) {
-          const inv = 1 / Math.SQRT2;
-          dx *= inv;
-          dy *= inv;
-        }
-
-        this.bellowsBoost = input.isDown("Space");
-        const speed = this.bellowsBoost ? this.player.speed * 1.45 : this.player.speed;
-
-        this.player.x = Math.max(70, Math.min(WIDTH - 70, this.player.x + dx * speed * dt));
-        this.player.y = Math.max(120, Math.min(HEIGHT - 70, this.player.y + dy * speed * dt));
-
         this.environment.update(dt);
+        this.bladders.update(dt, input);
         updateParticles(this.embers, dt);
       },
       render(renderer, eng) {

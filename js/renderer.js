@@ -642,11 +642,11 @@ HB.Renderer = class Renderer {
       this.clearBackground(time);
     }
 
-    this.drawEmbers(stateData.embers);
+    if (stateData.bladders) {
+      stateData.bladders.render(ctx, time);
+    }
 
-    // Player / Hydra Bellows core entity
-    const player = stateData.player;
-    this.drawBellowsEmblem(player.x, player.y, 0.68, time, stateData.bellowsBoost ? 2.2 : 0.9);
+    this.drawEmbers(stateData.embers);
 
     // Top HUD bar
     ctx.save();
@@ -665,11 +665,35 @@ HB.Renderer = class Renderer {
     ctx.textAlign = "left";
     ctx.fillText(`HYDRA BELLOWS  —  ${stateData.levelName}`, 24, 28);
 
-    ctx.font = "500 15px 'Segoe UI', system-ui, sans-serif";
+    ctx.font = "500 14px 'Segoe UI', system-ui, sans-serif";
     ctx.fillStyle = this.colors.textMuted;
     ctx.textAlign = "right";
-    ctx.fillText("WASD / Arrows: Move   •   Space: Pulse   •   Esc / P: Pause", this.w - 24, 28);
+    ctx.fillText("1–4 / ←→ / Click: Select   •   Hold Space / Mouse: Compress   •   Esc: Pause", this.w - 24, 28);
     ctx.restore();
+
+    // Bottom compact status bar showing active bladder & pressure
+    if (stateData.bladders) {
+      const active = stateData.bladders.bladders[stateData.bladders.selectedIndex];
+      ctx.save();
+      ctx.fillStyle = "rgba(6, 19, 26, 0.78)";
+      this.roundRect(this.w / 2 - 220, this.h - 46, 440, 34, 8);
+      ctx.fill();
+      ctx.strokeStyle = "rgba(205, 127, 50, 0.45)";
+      ctx.lineWidth = 1.2;
+      this.roundRect(this.w / 2 - 220, this.h - 46, 440, 34, 8);
+      ctx.stroke();
+
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.font = "700 13px 'Segoe UI', system-ui, sans-serif";
+      ctx.fillStyle = "#2dd4bf";
+      ctx.fillText(
+        `ACTIVE: [${active.key}] ${active.label}   •   PRESSURE: ${Math.round(active.compression * 100)}%`,
+        this.w / 2,
+        this.h - 29
+      );
+      ctx.restore();
+    }
   }
 
   drawPauseOverlay() {

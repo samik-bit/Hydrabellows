@@ -643,7 +643,7 @@ HB.Renderer = class Renderer {
     }
 
     if (stateData.confluent) {
-      stateData.confluent.render(ctx, time);
+      stateData.confluent.render(ctx, time, stateData.environment);
     }
 
     if (stateData.bladders) {

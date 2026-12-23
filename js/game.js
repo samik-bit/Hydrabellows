@@ -244,7 +244,7 @@
 
         this.environment.update(dt);
         this.bladders.update(dt, input);
-        this.confluent.update(dt, this.bladders);
+        this.confluent.update(dt, this.bladders, this.environment);
         updateParticles(this.embers, dt);
       },
       render(renderer, eng) {

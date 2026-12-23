@@ -1,7 +1,7 @@
 /**
  * Hydra Bellows - Interactive Air Bladder System
- * Allows players to select and compress air bladders with smooth
- * keyboard & mouse controls, selection indicators, and compression animations.
+ * Generates capped compressed air while consuming limited energy.
+ * Includes compression progress indicators, regeneration, and visual feedback.
  */
 window.HB = window.HB || {};
 
@@ -12,15 +12,30 @@ HB.AirBladderSystem = class AirBladderSystem {
 
     // 4 interactive air bladders positioned along the braided aqueduct channels
     this.bladders = [
-      { id: 1, key: "1", label: "NW BLADDER", x: 365, y: 215, r: 44, compression: 0, targetComp: 0, hover: 0, jetDir: { x: -1, y: 0.25 } },
-      { id: 2, key: "2", label: "SW BLADDER", x: 365, y: 495, r: 44, compression: 0, targetComp: 0, hover: 0, jetDir: { x: 1, y: -0.2 } },
-      { id: 3, key: "3", label: "NE BLADDER", x: this.w - 365, y: 215, r: 44, compression: 0, targetComp: 0, hover: 0, jetDir: { x: 1, y: 0.25 } },
-      { id: 4, key: "4", label: "SE BLADDER", x: this.w - 365, y: 495, r: 44, compression: 0, targetComp: 0, hover: 0, jetDir: { x: -1, y: -0.2 } },
+      { id: 1, key: "1", label: "NW BLADDER", x: 365, y: 215, r: 44, compression: 0, hover: 0, flash: 0, targetForge: { x: 168, y: 278 }, jetDir: { x: -1, y: 0.25 } },
+      { id: 2, key: "2", label: "SW BLADDER", x: 365, y: 495, r: 44, compression: 0, hover: 0, flash: 0, targetForge: { x: 168, y: 278 }, jetDir: { x: -0.6, y: -0.8 } },
+      { id: 3, key: "3", label: "NE BLADDER", x: this.w - 365, y: 215, r: 44, compression: 0, hover: 0, flash: 0, targetForge: { x: this.w - 168, y: 278 }, jetDir: { x: 1, y: 0.25 } },
+      { id: 4, key: "4", label: "SE BLADDER", x: this.w - 365, y: 495, r: 44, compression: 0, hover: 0, flash: 0, targetForge: { x: this.w - 168, y: 278 }, jetDir: { x: 0.6, y: -0.8 } },
     ];
 
     this.selectedIndex = 0;
-    this.totalPressure = 0;
+
+    // Capped resource pools
+    this.pressure = 0;
+    this.maxPressure = 100;
+    this.pressureGenRate = 28; // pressure/sec while compressing
+    this.pressureDecayRate = 4.5; // gentle passive bleed/consumption
+
+    this.energy = 100;
+    this.maxEnergy = 100;
+    this.energyDrainRate = 32; // energy/sec while compressing
+    this.energyRegenRate = 20; // energy/sec while resting
+    this.exhausted = false;
+    this.statusMessage = "";
+    this.statusTimer = 0;
+
     this.airBursts = [];
+    this.airStreams = [];
     this.burstCooldown = 0;
   }
 
@@ -30,22 +45,39 @@ HB.AirBladderSystem = class AirBladderSystem {
     return current;
   }
 
+  _setStatus(msg, duration = 1.2) {
+    this.statusMessage = msg;
+    this.statusTimer = duration;
+  }
+
   _spawnBurst(b, strength) {
     const count = 4 + Math.floor(strength * 5);
     for (let i = 0; i < count; i++) {
       const spread = (Math.random() - 0.5) * 0.8;
       const baseAngle = Math.atan2(b.jetDir.y, b.jetDir.x) + spread;
-      const speed = 130 + Math.random() * 140 * (0.5 + strength);
+      const speed = 120 + Math.random() * 140 * (0.5 + strength);
       this.airBursts.push({
-        x: b.x + Math.cos(baseAngle) * 28,
-        y: b.y + Math.sin(baseAngle) * 28,
+        x: b.x + Math.cos(baseAngle) * 26,
+        y: b.y + Math.sin(baseAngle) * 26,
         vx: Math.cos(baseAngle) * speed,
         vy: Math.sin(baseAngle) * speed,
-        r: 4 + Math.random() * 7,
+        r: 4 + Math.random() * 6,
         alpha: 0.55 + Math.random() * 0.3,
         color: Math.random() > 0.35 ? "#99f6e4" : "#fdba74",
       });
     }
+  }
+
+  _spawnAirStream(b) {
+    this.airStreams.push({
+      x: b.x,
+      y: b.y,
+      tx: b.targetForge.x,
+      ty: b.targetForge.y,
+      t: 0,
+      speed: 1.65 + Math.random() * 0.4,
+      size: 5 + Math.random() * 4,
+    });
   }
 
   update(dt, input) {
@@ -81,15 +113,46 @@ HB.AirBladderSystem = class AirBladderSystem {
       this.selectedIndex = hoveredIndex;
     }
 
-    // 3. Determine compression input (keyboard Space/Enter/W/Up OR mouse hold on bladder)
+    // 3. Determine whether player is trying to compress the active bladder
     const keyCompress =
       input.isDown("Space") ||
       input.isDown("Enter") ||
       input.isDown("ArrowUp") ||
       input.isDown("KeyW");
     const mouseCompress = ptr.down && hoveredIndex === this.selectedIndex;
+    const wantsCompress = keyCompress || mouseCompress;
 
-    let pressureSum = 0;
+    // Exhaustion lockout clears once energy recovers above 20%
+    if (this.exhausted && this.energy >= 20) {
+      this.exhausted = false;
+    }
+
+    const canCompress = wantsCompress && !this.exhausted && this.energy > 0 && this.pressure < this.maxPressure;
+
+    if (wantsCompress && !canCompress) {
+      if (this.pressure >= this.maxPressure) {
+        this._setStatus("PRESSURE AT MAX CAPACITY (100%)", 0.7);
+      } else if (this.exhausted || this.energy <= 0) {
+        this._setStatus("LOW ENERGY — RECHARGING...", 0.7);
+      }
+    }
+
+    // Update energy & capped pressure
+    if (canCompress) {
+      this.energy = Math.max(0, this.energy - this.energyDrainRate * dt);
+      if (this.energy <= 0) {
+        this.exhausted = true;
+        this._setStatus("ENERGY DEPLETED — RECHARGING", 1.2);
+      }
+      this.pressure = Math.min(this.maxPressure, this.pressure + this.pressureGenRate * dt);
+    } else {
+      this.energy = Math.min(this.maxEnergy, this.energy + this.energyRegenRate * dt);
+      this.pressure = Math.max(0, this.pressure - this.pressureDecayRate * dt);
+    }
+
+    this.statusTimer = Math.max(0, this.statusTimer - dt);
+    if (this.statusTimer <= 0) this.statusMessage = "";
+
     this.burstCooldown = Math.max(0, this.burstCooldown - dt);
 
     for (let i = 0; i < this.bladders.length; i++) {
@@ -98,27 +161,22 @@ HB.AirBladderSystem = class AirBladderSystem {
       const isHover = i === hoveredIndex;
 
       b.hover = this._approach(b.hover, isHover ? 1 : 0, 8, dt);
+      b.flash = Math.max(0, b.flash - 2.5 * dt);
 
-      const shouldCompress = isSelected && (keyCompress || mouseCompress);
-      b.targetComp = shouldCompress ? 1 : 0;
-
-      // Smooth springy compression in, slightly faster rebound out
-      const speed = shouldCompress ? 4.2 : 5.4;
+      const activeCompress = isSelected && canCompress;
+      const speed = activeCompress ? 4.2 : 5.4;
       const prevComp = b.compression;
-      b.compression = this._approach(b.compression, b.targetComp, speed, dt);
+      b.compression = this._approach(b.compression, activeCompress ? 1 : 0, speed, dt);
 
-      // Emit air/steam jets while actively compressing or releasing
-      if (b.compression > 0.25 && shouldCompress && this.burstCooldown <= 0) {
+      if (activeCompress && this.burstCooldown <= 0) {
         this._spawnBurst(b, b.compression);
-        this.burstCooldown = 0.11;
-      } else if (prevComp > 0.65 && !shouldCompress) {
-        this._spawnBurst(b, 1.1);
+        this._spawnAirStream(b);
+        this.burstCooldown = 0.14;
+      } else if (prevComp > 0.7 && !activeCompress) {
+        this._spawnBurst(b, 1.0);
+        b.flash = 0.9;
       }
-
-      pressureSum += b.compression;
     }
-
-    this.totalPressure = pressureSum / this.bladders.length;
 
     // 4. Update air burst particles
     for (let i = this.airBursts.length - 1; i >= 0; i--) {
@@ -133,10 +191,34 @@ HB.AirBladderSystem = class AirBladderSystem {
         this.airBursts.splice(i, 1);
       }
     }
+
+    // 5. Update compressed air stream orbs traveling to the forge
+    for (let i = this.airStreams.length - 1; i >= 0; i--) {
+      const s = this.airStreams[i];
+      s.t += s.speed * dt;
+      if (s.t >= 1) {
+        this.airStreams.splice(i, 1);
+      }
+    }
   }
 
   render(ctx, time) {
-    // Draw air/steam bursts underneath/around bladders
+    // Draw compressed air stream orbs traveling toward the forges
+    ctx.save();
+    for (let i = 0; i < this.airStreams.length; i++) {
+      const s = this.airStreams[i];
+      const u = s.t;
+      const x = s.x + (s.tx - s.x) * u;
+      const y = s.y + (s.ty - s.y) * u - Math.sin(u * Math.PI) * 32;
+      ctx.globalAlpha = 1 - u * 0.6;
+      ctx.fillStyle = "#99f6e4";
+      ctx.beginPath();
+      ctx.arc(x, y, s.size * (1 - u * 0.3), 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.restore();
+
+    // Draw air/steam bursts
     ctx.save();
     for (let i = 0; i < this.airBursts.length; i++) {
       const p = this.airBursts[i];
@@ -154,7 +236,7 @@ HB.AirBladderSystem = class AirBladderSystem {
   }
 
   _drawBladder(ctx, b, isSelected, time) {
-    const comp = b.compression; // 0..1
+    const comp = b.compression;
     const squashX = 1 + comp * 0.24;
     const squashY = 1 - comp * 0.34;
     const pulse = 0.92 + Math.sin(time * 5 + b.id) * 0.08;
@@ -168,18 +250,22 @@ HB.AirBladderSystem = class AirBladderSystem {
       ctx.save();
       ctx.globalAlpha = alpha;
 
-      // Soft outer halo
+      const haloColor = this.exhausted && isSelected
+        ? "rgba(239, 68, 68, 0.26)"
+        : isSelected
+        ? "rgba(45, 212, 191, 0.26)"
+        : "rgba(227, 168, 87, 0.16)";
+
       const halo = ctx.createRadialGradient(0, 0, b.r * 0.6, 0, 0, b.r + 22);
-      halo.addColorStop(0, isSelected ? "rgba(45, 212, 191, 0.26)" : "rgba(227, 168, 87, 0.16)");
+      halo.addColorStop(0, haloColor);
       halo.addColorStop(1, "rgba(0, 0, 0, 0)");
       ctx.fillStyle = halo;
       ctx.beginPath();
       ctx.arc(0, 0, b.r + 22, 0, Math.PI * 2);
       ctx.fill();
 
-      // Rotating dashed selection ring
       ctx.rotate(time * (isSelected ? 0.75 : 0.35));
-      ctx.strokeStyle = isSelected ? "#2dd4bf" : "#e3a857";
+      ctx.strokeStyle = this.exhausted && isSelected ? "#f87171" : isSelected ? "#2dd4bf" : "#e3a857";
       ctx.lineWidth = isSelected ? 3 : 2;
       for (let k = 0; k < 4; k++) {
         const start = (k * Math.PI) / 2 + 0.18;
@@ -190,19 +276,25 @@ HB.AirBladderSystem = class AirBladderSystem {
       ctx.restore();
     }
 
-    // Compression pressure arc gauge around the bladder
-    if (comp > 0.02) {
-      ctx.save();
+    // Compression progress arc gauge around the bladder
+    ctx.save();
+    ctx.strokeStyle = "rgba(255, 255, 255, 0.12)";
+    ctx.lineWidth = 4;
+    ctx.beginPath();
+    ctx.arc(0, 0, b.r + 4, 0, Math.PI * 2);
+    ctx.stroke();
+
+    if (comp > 0.01) {
       ctx.strokeStyle = comp > 0.75 ? "#f97316" : "#fdba74";
       ctx.lineWidth = 4;
       ctx.lineCap = "round";
       ctx.beginPath();
       ctx.arc(0, 0, b.r + 4, -Math.PI / 2, -Math.PI / 2 + comp * Math.PI * 2);
       ctx.stroke();
-      ctx.restore();
     }
+    ctx.restore();
 
-    // Bladder base mount ring
+    // Base mount ring
     ctx.fillStyle = "rgba(6, 19, 26, 0.72)";
     ctx.beginPath();
     ctx.arc(0, 0, b.r - 2, 0, Math.PI * 2);
@@ -213,7 +305,11 @@ HB.AirBladderSystem = class AirBladderSystem {
     ctx.scale(squashX, squashY);
 
     const bodyGrad = ctx.createRadialGradient(-6, -8, 6, 0, 0, b.r - 4);
-    if (comp > 0.5) {
+    if (this.exhausted && isSelected) {
+      bodyGrad.addColorStop(0, "#94a3b8");
+      bodyGrad.addColorStop(0.45, "#475569");
+      bodyGrad.addColorStop(1, "#1e293b");
+    } else if (comp > 0.5) {
       bodyGrad.addColorStop(0, "#fff7ed");
       bodyGrad.addColorStop(0.45, "#f97316");
       bodyGrad.addColorStop(1, "#7c2d12");
@@ -228,7 +324,7 @@ HB.AirBladderSystem = class AirBladderSystem {
     ctx.arc(0, 0, b.r - 6, 0, Math.PI * 2);
     ctx.fill();
 
-    // Bronze band ribs across the bladder
+    // Bronze band ribs
     ctx.strokeStyle = "#e3a857";
     ctx.lineWidth = 3;
     ctx.beginPath();
@@ -244,6 +340,18 @@ HB.AirBladderSystem = class AirBladderSystem {
       ctx.stroke();
     }
     ctx.restore();
+
+    // Flash ring on cycle release
+    if (b.flash > 0.02) {
+      ctx.save();
+      ctx.globalAlpha = b.flash;
+      ctx.strokeStyle = "#fdba74";
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.arc(0, 0, b.r + (1 - b.flash) * 24, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.restore();
+    }
 
     // Keycap badge (1, 2, 3, 4)
     ctx.save();
@@ -262,7 +370,7 @@ HB.AirBladderSystem = class AirBladderSystem {
     ctx.fillText(b.key, 0, -b.r - 15.5);
     ctx.restore();
 
-    // Pressure percentage readout under bladder
+    // Compression percentage readout under bladder
     ctx.save();
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";

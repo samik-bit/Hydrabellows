@@ -671,27 +671,67 @@ HB.Renderer = class Renderer {
     ctx.fillText("1–4 / ←→ / Click: Select   •   Hold Space / Mouse: Compress   •   Esc: Pause", this.w - 24, 28);
     ctx.restore();
 
-    // Bottom compact status bar showing active bladder & pressure
+    // Bottom HUD panel with Energy & Capped Pressure gauges
     if (stateData.bladders) {
-      const active = stateData.bladders.bladders[stateData.bladders.selectedIndex];
+      const sys = stateData.bladders;
+      const active = sys.bladders[sys.selectedIndex];
+      const panelW = 620;
+      const panelH = 54;
+      const px = this.w / 2 - panelW / 2;
+      const py = this.h - panelH - 12;
+
       ctx.save();
-      ctx.fillStyle = "rgba(6, 19, 26, 0.78)";
-      this.roundRect(this.w / 2 - 220, this.h - 46, 440, 34, 8);
+      ctx.fillStyle = "rgba(6, 19, 26, 0.86)";
+      this.roundRect(px, py, panelW, panelH, 10);
       ctx.fill();
-      ctx.strokeStyle = "rgba(205, 127, 50, 0.45)";
-      ctx.lineWidth = 1.2;
-      this.roundRect(this.w / 2 - 220, this.h - 46, 440, 34, 8);
+      ctx.strokeStyle = sys.exhausted ? "rgba(248, 113, 113, 0.8)" : "rgba(205, 127, 50, 0.55)";
+      ctx.lineWidth = 1.5;
+      this.roundRect(px, py, panelW, panelH, 10);
       ctx.stroke();
 
-      ctx.textAlign = "center";
+      // Pressure gauge (left)
+      const gW = 240;
+      const gH = 12;
+      const pPct = sys.pressure / sys.maxPressure;
+      ctx.textAlign = "left";
       ctx.textBaseline = "middle";
-      ctx.font = "700 13px 'Segoe UI', system-ui, sans-serif";
-      ctx.fillStyle = "#2dd4bf";
-      ctx.fillText(
-        `ACTIVE: [${active.key}] ${active.label}   •   PRESSURE: ${Math.round(active.compression * 100)}%`,
-        this.w / 2,
-        this.h - 29
-      );
+      ctx.font = "700 12px 'Segoe UI', system-ui, sans-serif";
+      ctx.fillStyle = "#fdba74";
+      ctx.fillText(`COMPRESSED AIR  ${Math.round(sys.pressure)}/${sys.maxPressure}`, px + 22, py + 17);
+
+      ctx.fillStyle = "rgba(255, 255, 255, 0.1)";
+      this.roundRect(px + 22, py + 29, gW, gH, 6);
+      ctx.fill();
+      if (pPct > 0) {
+        ctx.fillStyle = pPct >= 1 ? "#fb923c" : "#f97316";
+        this.roundRect(px + 22, py + 29, Math.max(8, gW * pPct), gH, 6);
+        ctx.fill();
+      }
+
+      // Energy gauge (right)
+      const ePct = sys.energy / sys.maxEnergy;
+      ctx.textAlign = "right";
+      ctx.fillStyle = sys.exhausted ? "#f87171" : "#2dd4bf";
+      ctx.fillText(`ENERGY  ${Math.round(sys.energy)}/${sys.maxEnergy}`, px + panelW - 22, py + 17);
+
+      ctx.fillStyle = "rgba(255, 255, 255, 0.1)";
+      this.roundRect(px + panelW - 22 - gW, py + 29, gW, gH, 6);
+      ctx.fill();
+      if (ePct > 0) {
+        ctx.fillStyle = sys.exhausted ? "#f87171" : "#2dd4bf";
+        this.roundRect(px + panelW - 22 - gW, py + 29, Math.max(8, gW * ePct), gH, 6);
+        ctx.fill();
+      }
+
+      // Center active badge or status alert
+      ctx.textAlign = "center";
+      ctx.font = "800 11px 'Segoe UI', system-ui, sans-serif";
+      if (sys.statusMessage) {
+        ctx.fillStyle = sys.exhausted ? "#fca5a5" : "#fde68a";
+        ctx.fillText(sys.statusMessage, this.w / 2, py - 12);
+      }
+      ctx.fillStyle = "#9cc2c8";
+      ctx.fillText(`[${active.key}]`, this.w / 2, py + 35);
       ctx.restore();
     }
   }

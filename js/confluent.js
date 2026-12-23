@@ -231,6 +231,16 @@ HB.ConfluentBellowsSystem = class ConfluentBellowsSystem {
         }
       }
 
+      // Check silted floodgate lock collision (interrupts airflow when CLOSED)
+      if (environment && typeof environment.checkFloodgateBlock === "function") {
+        const gate = environment.checkFloodgateBlock(o.x, o.y, o.r);
+        if (gate) {
+          this._triggerReboundFX(o.x, o.y, "#ef4444", gate.id);
+          this.airflowOrbs.splice(i, 1);
+          continue;
+        }
+      }
+
       // Check forge hits — ONLY bounced airflow activates/boosts the forge!
       if (o.bounces >= 1) {
         let hitForge = false;

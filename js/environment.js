@@ -40,6 +40,10 @@ HB.AqueductEnvironment = class AqueductEnvironment {
     this.levelId = 1;
     this.bumpers = [...this.baseBumpers];
 
+    // Silted floodgate lock obstacles (interrupt airflow when CLOSED)
+    this.floodgates = [];
+    this.setLevel(1);
+
     // Animated steam puffs emitted from pipe valves and forge chimneys
     this.steamPuffs = [];
     this.steamTimer = 0;
@@ -61,9 +65,34 @@ HB.AqueductEnvironment = class AqueductEnvironment {
     this.levelId = levelId;
     if (levelId >= 2) {
       this.bumpers = [...this.baseBumpers, ...this.splitLaneBumpers];
+      // Level 2: Two staggered silted floodgate locks (one always open for fairness)
+      this.floodgates = [
+        { id: "gate-west", x: 318, y: 248, w: 22, h: 74, cycle: 7.5, openDur: 3.4, warnDur: 1.5, phase: 0, state: "OPEN", closeAnim: 0 },
+        { id: "gate-east", x: this.w - 318, y: 248, w: 22, h: 74, cycle: 7.5, openDur: 3.4, warnDur: 1.5, phase: 3.75, state: "OPEN", closeAnim: 0 },
+      ];
     } else {
       this.bumpers = [...this.baseBumpers];
+      // Level 1: Single slow, beginner-friendly floodgate lock
+      this.floodgates = [
+        { id: "gate-west", x: 318, y: 248, w: 22, h: 74, cycle: 9.2, openDur: 5.5, warnDur: 1.5, phase: 0, state: "OPEN", closeAnim: 0 },
+      ];
     }
+  }
+
+  checkFloodgateBlock(x, y, r) {
+    for (let i = 0; i < this.floodgates.length; i++) {
+      const g = this.floodgates[i];
+      if (g.state !== "CLOSED" && g.closeAnim < 0.75) continue;
+      if (
+        x + r > g.x - g.w / 2 &&
+        x - r < g.x + g.w / 2 &&
+        y + r > g.y - g.h / 2 &&
+        y - r < g.y + g.h / 2
+      ) {
+        return g;
+      }
+    }
+    return null;
   }
 
   _makeFlowStreak(randomY) {
@@ -150,6 +179,22 @@ HB.AqueductEnvironment = class AqueductEnvironment {
         this.steamPuffs.splice(i, 1);
       }
     }
+
+    // Update silted floodgate lock cycles
+    for (let i = 0; i < this.floodgates.length; i++) {
+      const g = this.floodgates[i];
+      g.phase = (g.phase + dt) % g.cycle;
+      if (g.phase < g.openDur) {
+        g.state = "OPEN";
+        g.closeAnim = Math.max(0, g.closeAnim - dt * 4);
+      } else if (g.phase < g.openDur + g.warnDur) {
+        g.state = "WARNING";
+        g.closeAnim = Math.max(0, g.closeAnim - dt * 2);
+      } else {
+        g.state = "CLOSED";
+        g.closeAnim = Math.min(1, g.closeAnim + dt * 5);
+      }
+    }
   }
 
   render(ctx, time) {
@@ -161,8 +206,52 @@ HB.AqueductEnvironment = class AqueductEnvironment {
     this._drawIndustrialPipes(ctx);
     this._drawForges(ctx, time);
     this._drawAngledBumpers(ctx, time);
+    this._drawFloodgates(ctx, time);
     this._drawLanterns(ctx, time);
     this._drawSteamAndEmbers(ctx);
+  }
+
+  _drawFloodgates(ctx, time) {
+    for (let i = 0; i < this.floodgates.length; i++) {
+      const g = this.floodgates[i];
+      const gx = g.x - g.w / 2;
+      const gy = g.y - g.h / 2;
+
+      ctx.save();
+      // Outer bronze gate frame posts
+      ctx.fillStyle = "#5c3a1a";
+      ctx.fillRect(gx - 3, gy - 6, g.w + 6, 8);
+      ctx.fillRect(gx - 3, gy + g.h - 2, g.w + 6, 8);
+
+      // Gate shutter animating closed with silt bars
+      if (g.closeAnim > 0.02) {
+        const curH = g.h * g.closeAnim;
+        ctx.fillStyle = "#4b382a";
+        ctx.fillRect(gx, gy, g.w, curH);
+        ctx.strokeStyle = "#b87333";
+        ctx.lineWidth = 2;
+        ctx.strokeRect(gx, gy, g.w, curH);
+      }
+
+      // Warning / status beacon above the lock
+      const beaconY = gy - 16;
+      const isWarn = g.state === "WARNING";
+      const isClosed = g.state === "CLOSED";
+      const pulse = isWarn ? 0.45 + Math.sin(time * 12) * 0.55 : 1;
+
+      ctx.globalAlpha = pulse;
+      ctx.fillStyle = isClosed ? "#ef4444" : isWarn ? "#f59e0b" : "#2dd4bf";
+      ctx.beginPath();
+      ctx.arc(g.x, beaconY, 6, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.font = "800 9px 'Segoe UI', system-ui, sans-serif";
+      ctx.fillStyle = isClosed ? "#fca5a5" : isWarn ? "#fde68a" : "#99f6e4";
+      ctx.fillText(isClosed ? "LOCKED" : isWarn ? "CLOSING" : "OPEN", g.x, beaconY - 12);
+      ctx.restore();
+    }
   }
 
   _drawDeepWaterBed(ctx, time) {

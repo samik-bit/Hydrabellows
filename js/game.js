@@ -4,7 +4,7 @@
 (function () {
   "use strict";
 
-  const { WIDTH, HEIGHT, LOADING_DURATION, STATES, COLORS } = HB.CONFIG;
+  const { WIDTH, HEIGHT, LOADING_DURATION, STATES, COLORS, LEVELS } = HB.CONFIG;
 
   function createEmbers(count) {
     const embers = [];
@@ -22,23 +22,47 @@
     return embers;
   }
 
-  function updateEmbers(embers, dt) {
-    for (let i = 0; i < embers.length; i++) {
-      const p = embers[i];
+  function createWaterParticles(count) {
+    const items = [];
+    for (let i = 0; i < count; i++) {
+      const isSpark = Math.random() > 0.65;
+      items.push({
+        x: Math.random() * WIDTH,
+        y: Math.random() * HEIGHT,
+        vx: (Math.random() - 0.5) * (isSpark ? 28 : 16),
+        vy: isSpark ? -24 - Math.random() * 42 : -14 - Math.random() * 28,
+        size: isSpark ? 1.5 + Math.random() * 2.5 : 3 + Math.random() * 5,
+        alpha: isSpark ? 0.35 + Math.random() * 0.5 : 0.18 + Math.random() * 0.32,
+        isSpark,
+        color: Math.random() > 0.4 ? COLORS.ember : COLORS.bronzeLight,
+      });
+    }
+    return items;
+  }
+
+  function updateParticles(list, dt) {
+    for (let i = 0; i < list.length; i++) {
+      const p = list[i];
       p.x += p.vx * dt;
       p.y += p.vy * dt;
 
-      if (p.y < -12) {
-        p.y = HEIGHT + 12;
+      if (p.y < -14) {
+        p.y = HEIGHT + 14;
         p.x = Math.random() * WIDTH;
       }
-      if (p.x < -12) p.x = WIDTH + 12;
-      if (p.x > WIDTH + 12) p.x = -12;
+      if (p.x < -14) p.x = WIDTH + 14;
+      if (p.x > WIDTH + 14) p.x = -14;
     }
   }
 
   function isPointInRect(px, py, rect) {
     return px >= rect.x && px <= rect.x + rect.w && py >= rect.y && py <= rect.y + rect.h;
+  }
+
+  function approach(current, target, speed, dt) {
+    if (current < target) return Math.min(target, current + speed * dt);
+    if (current > target) return Math.max(target, current - speed * dt);
+    return current;
   }
 
   function init() {
@@ -54,7 +78,7 @@
       timer: 0,
       progress: 0,
       statusText: "Igniting the furnace...",
-      embers: createEmbers(36),
+      bubbles: createWaterParticles(42),
       enter() {
         this.timer = 0;
         this.progress = 0;
@@ -63,14 +87,14 @@
       update(dt, eng) {
         this.timer += dt;
         this.progress = Math.min(1, this.timer / LOADING_DURATION);
-        updateEmbers(this.embers, dt);
+        updateParticles(this.bubbles, dt);
 
         if (this.progress < 0.35) {
           this.statusText = "Igniting the furnace...";
         } else if (this.progress < 0.7) {
           this.statusText = "Calibrating Hydra Bellows...";
         } else if (this.progress < 1) {
-          this.statusText = "Preparing 1280×720 arena...";
+          this.statusText = "Flooding the 1280×720 chamber...";
         } else {
           eng.setState(STATES.TITLE);
         }
@@ -80,42 +104,136 @@
       },
     };
 
-    // Title state
-    const titleState = {
-      embers: createEmbers(40),
-      startButton: {
-        x: WIDTH / 2 - 140,
-        y: HEIGHT / 2 + 138,
-        w: 280,
-        h: 62,
-      },
-      hoverStart: false,
-      update(dt, eng) {
-        updateEmbers(this.embers, dt);
-        const ptr = eng.input.pointer;
-        this.hoverStart = isPointInRect(ptr.x, ptr.y, this.startButton);
+    // Main Menu / Title state with smooth sub-view transitions
+    const btnW = 300;
+    const btnH = 54;
+    const btnX = WIDTH / 2 - btnW / 2;
 
-        if (
-          (this.hoverStart && ptr.justClicked) ||
-          eng.input.wasPressed("Enter") ||
-          eng.input.wasPressed("Space")
-        ) {
-          eng.setState(STATES.PLAYING);
+    const titleState = {
+      bubbles: createWaterParticles(48),
+      view: "main", // "main" | "instructions" | "levels" | "credits"
+      pendingView: null,
+      transitionAlpha: 1,
+      selectedLevel: LEVELS[0],
+      hoverStates: {},
+
+      menuButtons: [
+        { id: "play", label: "PLAY", x: btnX, y: 372, w: btnW, h: 60 },
+        { id: "levels", label: "LEVEL SELECTION", x: btnX, y: 446, w: btnW, h: btnH },
+        { id: "instructions", label: "INSTRUCTIONS", x: btnX, y: 514, w: btnW, h: btnH },
+        { id: "credits", label: "CREDITS", x: btnX, y: 582, w: btnW, h: btnH },
+      ],
+
+      levelButtons: LEVELS.map((lvl, idx) => ({
+        id: `level-${lvl.id}`,
+        level: lvl,
+        x: WIDTH / 2 - 330 + (idx % 2) * 340,
+        y: 238 + Math.floor(idx / 2) * 108,
+        w: 320,
+        h: 86,
+      })),
+
+      backButton: {
+        id: "back",
+        label: "BACK",
+        x: WIDTH / 2 - 110,
+        y: 516,
+        w: 220,
+        h: 50,
+      },
+
+      enter() {
+        this.view = "main";
+        this.pendingView = null;
+        this.transitionAlpha = 0;
+        this.hoverStates = {};
+      },
+
+      switchView(nextView) {
+        if (nextView === this.view || this.pendingView === nextView) return;
+        this.pendingView = nextView;
+      },
+
+      update(dt, eng) {
+        updateParticles(this.bubbles, dt);
+
+        // Smooth fade/slide transition between views
+        if (this.pendingView) {
+          this.transitionAlpha = approach(this.transitionAlpha, 0, 6.5, dt);
+          if (this.transitionAlpha <= 0.01) {
+            this.view = this.pendingView;
+            this.pendingView = null;
+          }
+        } else {
+          this.transitionAlpha = approach(this.transitionAlpha, 1, 5.0, dt);
+        }
+
+        const ptr = eng.input.pointer;
+        const activeButtons =
+          this.view === "main"
+            ? this.menuButtons
+            : this.view === "levels"
+            ? [...this.levelButtons, this.backButton]
+            : [this.backButton];
+
+        let hoveredId = null;
+        for (let i = 0; i < activeButtons.length; i++) {
+          const btn = activeButtons[i];
+          const isHover = isPointInRect(ptr.x, ptr.y, btn);
+          if (isHover) hoveredId = btn.id;
+          const prev = this.hoverStates[btn.id] || 0;
+          this.hoverStates[btn.id] = approach(prev, isHover ? 1 : 0, 7.5, dt);
+        }
+
+        // Keyboard shortcuts
+        if (this.view === "main") {
+          if (eng.input.wasPressed("Enter") || eng.input.wasPressed("Space")) {
+            eng.setState(STATES.PLAYING);
+            return;
+          }
+        } else if (eng.input.wasPressed("Escape")) {
+          this.switchView("main");
+          return;
+        }
+
+        // Click handling
+        if (ptr.justClicked && hoveredId && !this.pendingView) {
+          if (this.view === "main") {
+            if (hoveredId === "play") {
+              eng.setState(STATES.PLAYING);
+            } else if (hoveredId === "levels") {
+              this.switchView("levels");
+            } else if (hoveredId === "instructions") {
+              this.switchView("instructions");
+            } else if (hoveredId === "credits") {
+              this.switchView("credits");
+            }
+          } else if (hoveredId === "back") {
+            this.switchView("main");
+          } else if (hoveredId.startsWith("level-")) {
+            const match = this.levelButtons.find((b) => b.id === hoveredId);
+            if (match) {
+              this.selectedLevel = match.level;
+            }
+          }
         }
       },
+
       render(renderer, eng) {
         renderer.drawTitleScreen(this, eng.elapsedTime);
       },
     };
 
-    // Playing state (basic interactive foundation)
+    // Playing state (interactive foundation)
     const playingState = {
       embers: createEmbers(28),
       player: { x: WIDTH / 2, y: HEIGHT / 2, speed: 340 },
       bellowsBoost: false,
+      levelName: LEVELS[0].name,
       enter() {
         this.player.x = WIDTH / 2;
         this.player.y = HEIGHT / 2;
+        this.levelName = titleState.selectedLevel.name;
       },
       update(dt, eng) {
         const input = eng.input;
@@ -144,7 +262,7 @@
         this.player.x = Math.max(70, Math.min(WIDTH - 70, this.player.x + dx * speed * dt));
         this.player.y = Math.max(120, Math.min(HEIGHT - 70, this.player.y + dy * speed * dt));
 
-        updateEmbers(this.embers, dt);
+        updateParticles(this.embers, dt);
       },
       render(renderer, eng) {
         renderer.drawPlayingScreen(this, eng.elapsedTime);

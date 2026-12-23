@@ -1,6 +1,6 @@
 /**
  * Hydra Bellows - Canvas Renderer
- * Handles background atmosphere, loading screen, title screen, and starter scene.
+ * Fantasy-industrial bronze, teal & orange theme with animated water background.
  */
 window.HB = window.HB || {};
 
@@ -16,25 +16,152 @@ HB.Renderer = class Renderer {
     const ctx = this.ctx;
     const grad = ctx.createLinearGradient(0, 0, 0, this.h);
     grad.addColorStop(0, this.colors.bgTop);
+    grad.addColorStop(0.55, this.colors.bgMid);
     grad.addColorStop(1, this.colors.bgBottom);
     ctx.fillStyle = grad;
     ctx.fillRect(0, 0, this.w, this.h);
 
-    // Subtle forged glow near bottom center
-    const pulse = 0.85 + Math.sin(time * 1.8) * 0.15;
+    // Subtle warm forge glow rising from the bottom center
+    const pulse = 0.85 + Math.sin(time * 1.6) * 0.15;
     const glow = ctx.createRadialGradient(
       this.w * 0.5,
-      this.h * 0.82,
+      this.h * 0.88,
       20,
       this.w * 0.5,
-      this.h * 0.82,
-      460 * pulse
+      this.h * 0.88,
+      540 * pulse
     );
-    glow.addColorStop(0, "rgba(249, 115, 22, 0.18)");
-    glow.addColorStop(0.5, "rgba(45, 212, 191, 0.05)");
+    glow.addColorStop(0, "rgba(249, 115, 22, 0.20)");
+    glow.addColorStop(0.45, "rgba(184, 115, 51, 0.10)");
     glow.addColorStop(1, "rgba(0, 0, 0, 0)");
     ctx.fillStyle = glow;
     ctx.fillRect(0, 0, this.w, this.h);
+  }
+
+  drawWaterBackground(time, bubbles) {
+    const ctx = this.ctx;
+
+    // Animated caustic light shafts from above
+    ctx.save();
+    for (let i = 0; i < 6; i++) {
+      const baseX = (i / 5) * this.w;
+      const sway = Math.sin(time * 0.7 + i * 1.3) * 48;
+      const grad = ctx.createLinearGradient(baseX + sway, 0, baseX - sway * 0.4, this.h * 0.82);
+      grad.addColorStop(0, "rgba(45, 212, 191, 0.10)");
+      grad.addColorStop(0.6, "rgba(15, 118, 110, 0.04)");
+      grad.addColorStop(1, "rgba(0, 0, 0, 0)");
+      ctx.fillStyle = grad;
+      ctx.beginPath();
+      ctx.moveTo(baseX + sway - 45, 0);
+      ctx.lineTo(baseX + sway + 45, 0);
+      ctx.lineTo(baseX - sway * 0.4 + 130, this.h * 0.82);
+      ctx.lineTo(baseX - sway * 0.4 - 130, this.h * 0.82);
+      ctx.closePath();
+      ctx.fill();
+    }
+    ctx.restore();
+
+    // Subtle background bronze industrial gears
+    this.drawGear(150, 180, 112, 12, time * 0.12, "rgba(184, 115, 51, 0.14)");
+    this.drawGear(292, 260, 62, 8, -time * 0.22, "rgba(227, 168, 87, 0.10)");
+    this.drawGear(this.w - 140, 210, 128, 14, -time * 0.09, "rgba(184, 115, 51, 0.13)");
+    this.drawGear(this.w - 285, 120, 56, 8, time * 0.20, "rgba(227, 168, 87, 0.10)");
+
+    // Layered animated water waves along the lower third
+    const layers = [
+      { y: 505, amp: 14, freq: 0.0055, speed: 0.9, fill: "rgba(15, 118, 110, 0.28)", stroke: "rgba(45, 212, 191, 0.22)" },
+      { y: 552, amp: 18, freq: 0.0072, speed: -1.15, fill: "rgba(17, 94, 109, 0.42)", stroke: "rgba(45, 212, 191, 0.30)" },
+      { y: 608, amp: 16, freq: 0.009, speed: 1.35, fill: "rgba(10, 51, 66, 0.68)", stroke: "rgba(227, 168, 87, 0.26)" },
+      { y: 658, amp: 12, freq: 0.011, speed: -1.5, fill: "rgba(6, 19, 26, 0.85)", stroke: "rgba(249, 115, 22, 0.30)" },
+    ];
+
+    for (let l = 0; l < layers.length; l++) {
+      const wave = layers[l];
+      ctx.save();
+      ctx.beginPath();
+      ctx.moveTo(0, this.h);
+      for (let x = 0; x <= this.w; x += 20) {
+        const y =
+          wave.y +
+          Math.sin(x * wave.freq + time * wave.speed) * wave.amp +
+          Math.cos(x * wave.freq * 0.6 - time * wave.speed * 0.7) * (wave.amp * 0.35);
+        ctx.lineTo(x, y);
+      }
+      ctx.lineTo(this.w, this.h);
+      ctx.closePath();
+      ctx.fillStyle = wave.fill;
+      ctx.fill();
+
+      ctx.strokeStyle = wave.stroke;
+      ctx.lineWidth = 2;
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    // Rising water bubbles & warm sparks
+    if (bubbles) {
+      for (let i = 0; i < bubbles.length; i++) {
+        const b = bubbles[i];
+        ctx.save();
+        ctx.globalAlpha = b.alpha;
+        if (b.isSpark) {
+          ctx.fillStyle = b.color;
+          ctx.beginPath();
+          ctx.arc(b.x, b.y, b.size, 0, Math.PI * 2);
+          ctx.fill();
+        } else {
+          ctx.strokeStyle = "rgba(45, 212, 191, 0.75)";
+          ctx.lineWidth = 1.4;
+          ctx.beginPath();
+          ctx.arc(b.x, b.y, b.size, 0, Math.PI * 2);
+          ctx.stroke();
+          ctx.fillStyle = "rgba(255, 255, 255, 0.35)";
+          ctx.beginPath();
+          ctx.arc(b.x - b.size * 0.3, b.y - b.size * 0.3, b.size * 0.25, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        ctx.restore();
+      }
+    }
+  }
+
+  drawGear(cx, cy, radius, teeth, angle, color) {
+    const ctx = this.ctx;
+    const innerR = radius * 0.78;
+    const toothDepth = radius * 0.14;
+
+    ctx.save();
+    ctx.translate(cx, cy);
+    ctx.rotate(angle);
+    ctx.strokeStyle = color;
+    ctx.fillStyle = color;
+    ctx.lineWidth = 4;
+
+    ctx.beginPath();
+    for (let i = 0; i < teeth; i++) {
+      const a0 = (i / teeth) * Math.PI * 2;
+      const a1 = a0 + (0.2 / teeth) * Math.PI * 2;
+      const a2 = a0 + (0.5 / teeth) * Math.PI * 2;
+      const a3 = a0 + (0.7 / teeth) * Math.PI * 2;
+      const rOuter = radius + toothDepth;
+      if (i === 0) {
+        ctx.moveTo(Math.cos(a0) * radius, Math.sin(a0) * radius);
+      } else {
+        ctx.lineTo(Math.cos(a0) * radius, Math.sin(a0) * radius);
+      }
+      ctx.lineTo(Math.cos(a1) * rOuter, Math.sin(a1) * rOuter);
+      ctx.lineTo(Math.cos(a2) * rOuter, Math.sin(a2) * rOuter);
+      ctx.lineTo(Math.cos(a3) * radius, Math.sin(a3) * radius);
+    }
+    ctx.closePath();
+    ctx.fill();
+
+    // Inner cutout ring
+    ctx.globalCompositeOperation = "destination-out";
+    ctx.beginPath();
+    ctx.arc(0, 0, innerR * 0.55, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
   }
 
   drawEmbers(embers) {
@@ -59,14 +186,14 @@ HB.Renderer = class Renderer {
     ctx.translate(cx, cy);
     ctx.scale(scale, scale);
 
-    // Outer arcane ring
-    ctx.strokeStyle = "rgba(45, 212, 191, 0.35)";
-    ctx.lineWidth = 3;
+    // Outer bronze ring
+    ctx.strokeStyle = this.colors.bronze;
+    ctx.lineWidth = 4;
     ctx.beginPath();
     ctx.arc(0, 0, 74, 0, Math.PI * 2);
     ctx.stroke();
 
-    // Rotating accent arcs
+    // Rotating orange/teal energy arcs
     ctx.save();
     ctx.rotate(time * 0.45);
     ctx.strokeStyle = this.colors.accent;
@@ -124,6 +251,85 @@ HB.Renderer = class Renderer {
     ctx.restore();
   }
 
+  drawIndustrialButton(btn, label, hoverAmount, isPrimary, isSelected) {
+    const ctx = this.ctx;
+    const scale = 1 + hoverAmount * 0.03;
+    const cx = btn.x + btn.w / 2;
+    const cy = btn.y + btn.h / 2;
+
+    ctx.save();
+    ctx.translate(cx, cy);
+    ctx.scale(scale, scale);
+    ctx.translate(-btn.w / 2, -btn.h / 2);
+
+    // Outer glow on hover
+    if (hoverAmount > 0.02 || isPrimary) {
+      ctx.shadowColor = isPrimary
+        ? `rgba(249, 115, 22, ${0.32 + hoverAmount * 0.42})`
+        : `rgba(45, 212, 191, ${0.18 + hoverAmount * 0.45})`;
+      ctx.shadowBlur = 12 + hoverAmount * 16;
+    }
+
+    // Button fill
+    const grad = ctx.createLinearGradient(0, 0, 0, btn.h);
+    if (isPrimary) {
+      grad.addColorStop(0, hoverAmount > 0.5 ? "#fb923c" : "#f97316");
+      grad.addColorStop(1, hoverAmount > 0.5 ? "#c2410c" : "#9a3412");
+    } else if (isSelected) {
+      grad.addColorStop(0, "#14535c");
+      grad.addColorStop(1, "#0b2e36");
+    } else {
+      grad.addColorStop(0, hoverAmount > 0.5 ? "#1b4450" : "#122f38");
+      grad.addColorStop(1, hoverAmount > 0.5 ? "#0d252e" : "#0a1c24");
+    }
+    ctx.fillStyle = grad;
+    this.roundRect(0, 0, btn.w, btn.h, 10);
+    ctx.fill();
+
+    // Bronze beveled border
+    ctx.shadowBlur = 0;
+    ctx.lineWidth = isPrimary ? 2.5 : 2;
+    ctx.strokeStyle = hoverAmount > 0.4
+      ? this.colors.bronzeLight
+      : isPrimary
+      ? this.colors.accentBright
+      : this.colors.bronze;
+    this.roundRect(0, 0, btn.w, btn.h, 10);
+    ctx.stroke();
+
+    // Inner subtle highlight line
+    ctx.strokeStyle = "rgba(255, 255, 255, 0.14)";
+    ctx.lineWidth = 1;
+    this.roundRect(3, 3, btn.w - 6, btn.h - 6, 8);
+    ctx.stroke();
+
+    // Decorative bronze rivets in corners
+    const rivetColor = hoverAmount > 0.5 ? this.colors.accentBright : this.colors.bronzeLight;
+    ctx.fillStyle = rivetColor;
+    const rivets = [
+      [11, 11],
+      [btn.w - 11, 11],
+      [11, btn.h - 11],
+      [btn.w - 11, btn.h - 11],
+    ];
+    for (let i = 0; i < rivets.length; i++) {
+      ctx.beginPath();
+      ctx.arc(rivets[i][0], rivets[i][1], 2.2, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // Label text
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.font = isPrimary
+      ? "800 22px 'Segoe UI', system-ui, sans-serif"
+      : "700 18px 'Segoe UI', system-ui, sans-serif";
+    ctx.fillStyle = isPrimary ? "#ffffff" : hoverAmount > 0.4 ? this.colors.accentBright : this.colors.textPrimary;
+    ctx.fillText(label, btn.w / 2, btn.h / 2 + 1);
+
+    ctx.restore();
+  }
+
   drawLoadingScreen(stateData, time) {
     const ctx = this.ctx;
     const cx = this.w / 2;
@@ -131,11 +337,9 @@ HB.Renderer = class Renderer {
     const progress = Math.max(0, Math.min(1, stateData.progress));
 
     this.clearBackground(time);
-    this.drawEmbers(stateData.embers);
-
+    this.drawWaterBackground(time, stateData.bubbles);
     this.drawBellowsEmblem(cx, cy - 88, 1.05, time, 1.2);
 
-    // Title
     ctx.save();
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
@@ -146,7 +350,6 @@ HB.Renderer = class Renderer {
     ctx.fillText("HYDRA BELLOWS", cx, cy + 48);
     ctx.restore();
 
-    // Subtitle / loading status
     ctx.save();
     ctx.textAlign = "center";
     ctx.font = "500 18px 'Segoe UI', system-ui, sans-serif";
@@ -154,7 +357,6 @@ HB.Renderer = class Renderer {
     ctx.fillText(stateData.statusText, cx, cy + 98);
     ctx.restore();
 
-    // Progress bar
     const barW = 420;
     const barH = 14;
     const barX = cx - barW / 2;
@@ -180,7 +382,6 @@ HB.Renderer = class Renderer {
     this.roundRect(barX, barY, barW, barH, 7);
     ctx.stroke();
 
-    // Percentage
     ctx.save();
     ctx.textAlign = "center";
     ctx.font = "600 15px 'Segoe UI', system-ui, sans-serif";
@@ -192,68 +393,245 @@ HB.Renderer = class Renderer {
   drawTitleScreen(stateData, time) {
     const ctx = this.ctx;
     const cx = this.w / 2;
-    const cy = this.h / 2;
 
     this.clearBackground(time);
-    this.drawEmbers(stateData.embers);
+    this.drawWaterBackground(time, stateData.bubbles);
 
-    this.drawBellowsEmblem(cx, cy - 110, 1.15, time, 0.8);
+    // Subtle decorative bronze frame corners
+    this.drawFrameCorners();
 
+    // Smooth view transition wrapper
+    ctx.save();
+    const alpha = stateData.transitionAlpha;
+    const offsetY = (1 - alpha) * 18;
+    ctx.globalAlpha = alpha;
+    ctx.translate(0, offsetY);
+
+    if (stateData.view === "main") {
+      this.drawMainMenuView(stateData, time, cx);
+    } else if (stateData.view === "instructions") {
+      this.drawInstructionsPanel(stateData, cx);
+    } else if (stateData.view === "levels") {
+      this.drawLevelSelectPanel(stateData, cx);
+    } else if (stateData.view === "credits") {
+      this.drawCreditsPanel(stateData, cx);
+    }
+
+    ctx.restore();
+
+    // Persistent footer badge
+    ctx.save();
+    ctx.textAlign = "center";
+    ctx.font = "500 14px 'Segoe UI', system-ui, sans-serif";
+    ctx.fillStyle = "rgba(156, 194, 200, 0.72)";
+    const levelLabel = `Selected Stage: ${stateData.selectedLevel.id} — ${stateData.selectedLevel.name}`;
+    ctx.fillText(`${levelLabel}   •   v${HB.CONFIG.VERSION}`, cx, this.h - 24);
+    ctx.restore();
+  }
+
+  drawFrameCorners() {
+    const ctx = this.ctx;
+    const pad = 26;
+    const len = 36;
+    ctx.save();
+    ctx.strokeStyle = "rgba(205, 127, 50, 0.45)";
+    ctx.lineWidth = 2.5;
+    const corners = [
+      [pad, pad, 1, 1],
+      [this.w - pad, pad, -1, 1],
+      [pad, this.h - pad, 1, -1],
+      [this.w - pad, this.h - pad, -1, -1],
+    ];
+    for (let i = 0; i < corners.length; i++) {
+      const [x, y, sx, sy] = corners[i];
+      ctx.beginPath();
+      ctx.moveTo(x, y + len * sy);
+      ctx.lineTo(x, y);
+      ctx.lineTo(x + len * sx, y);
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+
+  drawMainMenuView(stateData, time, cx) {
+    const ctx = this.ctx;
+
+    // Emblem
+    this.drawBellowsEmblem(cx, 152, 0.92, time, 1.0);
+
+    // Title with bronze-to-orange gradient
     ctx.save();
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
-    ctx.font = "800 72px 'Segoe UI', system-ui, sans-serif";
-    ctx.fillStyle = this.colors.textPrimary;
-    ctx.shadowColor = "rgba(249, 115, 22, 0.45)";
-    ctx.shadowBlur = 28;
-    ctx.fillText("HYDRA BELLOWS", cx, cy + 36);
+    ctx.font = "900 72px 'Segoe UI', system-ui, sans-serif";
+    const titleGrad = ctx.createLinearGradient(cx - 260, 240, cx + 260, 310);
+    titleGrad.addColorStop(0, this.colors.bronzeLight);
+    titleGrad.addColorStop(0.5, "#fff4e0");
+    titleGrad.addColorStop(1, this.colors.accent);
+    ctx.fillStyle = titleGrad;
+    ctx.shadowColor = "rgba(249, 115, 22, 0.42)";
+    ctx.shadowBlur = 24;
+    ctx.fillText("HYDRA BELLOWS", cx, 280);
     ctx.restore();
 
+    // Subtitle
     ctx.save();
     ctx.textAlign = "center";
-    ctx.font = "500 20px 'Segoe UI', system-ui, sans-serif";
-    ctx.fillStyle = this.colors.textMuted;
-    ctx.fillText("1280 × 720 Canvas  •  Core Architecture Ready", cx, cy + 92);
+    ctx.font = "600 17px 'Segoe UI', system-ui, sans-serif";
+    ctx.fillStyle = this.colors.hydraTeal;
+    ctx.fillText("STEAM  •  TIDE  •  FORGE", cx, 326);
     ctx.restore();
 
-    // Start button
-    const btn = stateData.startButton;
-    const hovered = stateData.hoverStart;
-    ctx.save();
-    const btnGrad = ctx.createLinearGradient(btn.x, btn.y, btn.x, btn.y + btn.h);
-    if (hovered) {
-      btnGrad.addColorStop(0, "#fb923c");
-      btnGrad.addColorStop(1, "#ea580c");
-    } else {
-      btnGrad.addColorStop(0, "#f97316");
-      btnGrad.addColorStop(1, "#c2410c");
+    // Menu buttons
+    for (let i = 0; i < stateData.menuButtons.length; i++) {
+      const btn = stateData.menuButtons[i];
+      const hoverAmount = stateData.hoverStates[btn.id] || 0;
+      this.drawIndustrialButton(btn, btn.label, hoverAmount, btn.id === "play", false);
     }
-    ctx.fillStyle = btnGrad;
-    ctx.shadowColor = "rgba(249, 115, 22, 0.45)";
-    ctx.shadowBlur = hovered ? 24 : 12;
-    this.roundRect(btn.x, btn.y, btn.w, btn.h, 12);
+  }
+
+  drawPanelShell(cx, title, subtitle) {
+    const ctx = this.ctx;
+    const w = 780;
+    const h = 490;
+    const x = cx - w / 2;
+    const y = 96;
+
+    ctx.save();
+    ctx.fillStyle = this.colors.panel;
+    ctx.shadowColor = "rgba(0, 0, 0, 0.55)";
+    ctx.shadowBlur = 32;
+    this.roundRect(x, y, w, h, 16);
     ctx.fill();
 
     ctx.shadowBlur = 0;
-    ctx.strokeStyle = "rgba(255, 255, 255, 0.25)";
-    ctx.lineWidth = 1.5;
-    this.roundRect(btn.x, btn.y, btn.w, btn.h, 12);
+    ctx.strokeStyle = this.colors.bronze;
+    ctx.lineWidth = 2.5;
+    this.roundRect(x, y, w, h, 16);
     ctx.stroke();
 
+    // Top teal accent bar
+    ctx.fillStyle = this.colors.hydraTeal;
+    ctx.fillRect(x + 48, y, w - 96, 3);
+
+    // Header text
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
-    ctx.font = "700 24px 'Segoe UI', system-ui, sans-serif";
-    ctx.fillStyle = "#ffffff";
-    ctx.fillText("START GAME", btn.x + btn.w / 2, btn.y + btn.h / 2 + 1);
+    ctx.font = "800 38px 'Segoe UI', system-ui, sans-serif";
+    ctx.fillStyle = this.colors.bronzeLight;
+    ctx.fillText(title, cx, y + 54);
+
+    if (subtitle) {
+      ctx.font = "500 16px 'Segoe UI', system-ui, sans-serif";
+      ctx.fillStyle = this.colors.textMuted;
+      ctx.fillText(subtitle, cx, y + 90);
+    }
     ctx.restore();
 
-    // Footer hint
+    return { x, y, w, h };
+  }
+
+  drawInstructionsPanel(stateData, cx) {
+    const ctx = this.ctx;
+    const p = this.drawPanelShell(cx, "INSTRUCTIONS", "Master the bronze bellows & ride the tide");
+
+    const rows = [
+      { key: "WASD / ARROWS", desc: "Steer the Hydra Bellows core through the arena." },
+      { key: "SPACE", desc: "Trigger a steam pulse to boost speed and pressure." },
+      { key: "ESC / P", desc: "Pause the current run or return to the menu." },
+      { key: "MOUSE / TOUCH", desc: "Navigate menus and select industrial stages." },
+    ];
+
+    ctx.save();
+    for (let i = 0; i < rows.length; i++) {
+      const ry = p.y + 148 + i * 62;
+      ctx.fillStyle = "rgba(45, 212, 191, 0.08)";
+      this.roundRect(p.x + 64, ry - 20, p.w - 128, 46, 8);
+      ctx.fill();
+
+      ctx.strokeStyle = "rgba(205, 127, 50, 0.25)";
+      ctx.lineWidth = 1;
+      this.roundRect(p.x + 64, ry - 20, p.w - 128, 46, 8);
+      ctx.stroke();
+
+      ctx.textAlign = "left";
+      ctx.textBaseline = "middle";
+      ctx.font = "700 16px 'Segoe UI', system-ui, sans-serif";
+      ctx.fillStyle = this.colors.accentBright;
+      ctx.fillText(rows[i].key, p.x + 88, ry + 3);
+
+      ctx.font = "500 16px 'Segoe UI', system-ui, sans-serif";
+      ctx.fillStyle = this.colors.textPrimary;
+      ctx.fillText(rows[i].desc, p.x + 265, ry + 3);
+    }
+    ctx.restore();
+
+    const backBtn = stateData.backButton;
+    this.drawIndustrialButton(backBtn, "BACK", stateData.hoverStates.back || 0, false, false);
+  }
+
+  drawLevelSelectPanel(stateData, cx) {
+    const ctx = this.ctx;
+    this.drawPanelShell(cx, "LEVEL SELECTION", "Choose a floodgate stage to begin");
+
+    for (let i = 0; i < stateData.levelButtons.length; i++) {
+      const btn = stateData.levelButtons[i];
+      const lvl = btn.level;
+      const isSelected = stateData.selectedLevel.id === lvl.id;
+      const hoverAmount = stateData.hoverStates[btn.id] || 0;
+
+      this.drawIndustrialButton(btn, "", hoverAmount, false, isSelected);
+
+      ctx.save();
+      ctx.textAlign = "left";
+      ctx.textBaseline = "middle";
+      ctx.font = "800 19px 'Segoe UI', system-ui, sans-serif";
+      ctx.fillStyle = isSelected ? this.colors.accentBright : this.colors.textPrimary;
+      ctx.fillText(`${lvl.id}. ${lvl.name}`, btn.x + 24, btn.y + 30);
+
+      ctx.font = "500 14px 'Segoe UI', system-ui, sans-serif";
+      ctx.fillStyle = this.colors.textMuted;
+      ctx.fillText(lvl.desc, btn.x + 24, btn.y + 58);
+
+      ctx.textAlign = "right";
+      ctx.font = "700 13px 'Segoe UI', system-ui, sans-serif";
+      ctx.fillStyle = isSelected ? this.colors.hydraTeal : this.colors.bronzeLight;
+      ctx.fillText(lvl.difficulty.toUpperCase(), btn.x + btn.w - 24, btn.y + 30);
+      ctx.restore();
+    }
+
+    const backBtn = stateData.backButton;
+    this.drawIndustrialButton(backBtn, "BACK", stateData.hoverStates.back || 0, false, false);
+  }
+
+  drawCreditsPanel(stateData, cx) {
+    const ctx = this.ctx;
+    const p = this.drawPanelShell(cx, "CREDITS", "Forged for the web with HTML5 Canvas");
+
+    const lines = [
+      { role: "GAME DESIGN & ENGINEERING", name: "Hydra Bellows Studio" },
+      { role: "VISUAL THEME", name: "Fantasy Industrial • Bronze, Teal & Forge Orange" },
+      { role: "TECHNOLOGY", name: "Vanilla HTML, CSS & JavaScript (1280×720 Canvas)" },
+      { role: "SPECIAL THANKS", name: "Players & Early Testers" },
+    ];
+
     ctx.save();
     ctx.textAlign = "center";
-    ctx.font = "500 15px 'Segoe UI', system-ui, sans-serif";
-    ctx.fillStyle = "rgba(148, 163, 184, 0.8)";
-    ctx.fillText("Press Enter / Space or click Start Game  •  v" + HB.CONFIG.VERSION, cx, this.h - 32);
+    ctx.textBaseline = "middle";
+    for (let i = 0; i < lines.length; i++) {
+      const ly = p.y + 162 + i * 64;
+      ctx.font = "700 14px 'Segoe UI', system-ui, sans-serif";
+      ctx.fillStyle = this.colors.hydraTeal;
+      ctx.fillText(lines[i].role, cx, ly);
+
+      ctx.font = "600 19px 'Segoe UI', system-ui, sans-serif";
+      ctx.fillStyle = this.colors.textPrimary;
+      ctx.fillText(lines[i].name, cx, ly + 25);
+    }
     ctx.restore();
+
+    const backBtn = stateData.backButton;
+    this.drawIndustrialButton(backBtn, "BACK", stateData.hoverStates.back || 0, false, false);
   }
 
   drawPlayingScreen(stateData, time) {
@@ -262,7 +640,7 @@ HB.Renderer = class Renderer {
 
     // Subtle arena grid
     ctx.save();
-    ctx.strokeStyle = "rgba(148, 163, 184, 0.06)";
+    ctx.strokeStyle = "rgba(45, 212, 191, 0.06)";
     ctx.lineWidth = 1;
     const step = 64;
     for (let x = step; x < this.w; x += step) {
@@ -289,8 +667,8 @@ HB.Renderer = class Renderer {
     ctx.save();
     ctx.fillStyle = this.colors.panel;
     ctx.fillRect(0, 0, this.w, 56);
-    ctx.strokeStyle = this.colors.panelBorder;
-    ctx.lineWidth = 1;
+    ctx.strokeStyle = this.colors.bronze;
+    ctx.lineWidth = 1.5;
     ctx.beginPath();
     ctx.moveTo(0, 56);
     ctx.lineTo(this.w, 56);
@@ -298,9 +676,9 @@ HB.Renderer = class Renderer {
 
     ctx.textBaseline = "middle";
     ctx.font = "700 20px 'Segoe UI', system-ui, sans-serif";
-    ctx.fillStyle = this.colors.textPrimary;
+    ctx.fillStyle = this.colors.bronzeLight;
     ctx.textAlign = "left";
-    ctx.fillText("HYDRA BELLOWS", 24, 28);
+    ctx.fillText(`HYDRA BELLOWS  —  ${stateData.levelName}`, 24, 28);
 
     ctx.font = "500 15px 'Segoe UI', system-ui, sans-serif";
     ctx.fillStyle = this.colors.textMuted;
@@ -312,18 +690,18 @@ HB.Renderer = class Renderer {
   drawPauseOverlay() {
     const ctx = this.ctx;
     ctx.save();
-    ctx.fillStyle = "rgba(9, 13, 22, 0.72)";
+    ctx.fillStyle = "rgba(6, 19, 26, 0.78)";
     ctx.fillRect(0, 0, this.w, this.h);
 
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
     ctx.font = "800 56px 'Segoe UI', system-ui, sans-serif";
-    ctx.fillStyle = this.colors.textPrimary;
+    ctx.fillStyle = this.colors.bronzeLight;
     ctx.fillText("PAUSED", this.w / 2, this.h / 2 - 22);
 
     ctx.font = "500 20px 'Segoe UI', system-ui, sans-serif";
     ctx.fillStyle = this.colors.textMuted;
-    ctx.fillText("Press Esc / P to Resume  •  Press Enter for Title", this.w / 2, this.h / 2 + 34);
+    ctx.fillText("Press Esc / P to Resume  •  Press Enter for Menu", this.w / 2, this.h / 2 + 34);
     ctx.restore();
   }
 

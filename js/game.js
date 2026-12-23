@@ -72,6 +72,12 @@
     }
 
     const engine = new HB.GameEngine(canvas);
+    const audio = new HB.AudioManager();
+
+    // Unlock Web Audio on first user interaction
+    const unlockAudio = () => audio.unlock();
+    window.addEventListener("pointerdown", unlockAudio, { once: true });
+    window.addEventListener("keydown", unlockAudio, { once: true });
 
     // Loading state
     const loadingState = {
@@ -232,6 +238,7 @@
       bladders: new HB.AirBladderSystem(),
       levelGuide: new HB.Level1Guide(),
       hud: new HB.HUD(),
+      audio,
       embers: createEmbers(16),
       levelId: LEVELS[0].id,
       levelName: LEVELS[0].name,
@@ -258,6 +265,10 @@
           return;
         }
 
+        if (input.wasPressed("KeyM")) {
+          this.audio.toggleMute();
+        }
+
         if (input.wasPressed("Escape") || input.wasPressed("KeyP")) {
           eng.setState(STATES.PAUSED);
           return;
@@ -266,7 +277,11 @@
         this.remainingTime = Math.max(0, this.remainingTime - dt);
 
         this.environment.update(dt);
+        const prevP = this.bladders.pressure;
         this.bladders.update(dt, input);
+        if (this.bladders.pressure > prevP + 0.05) {
+          this.audio.playBellows();
+        }
         this.confluent.update(dt, this.bladders, this.environment, this.forges);
         this.forges.update(dt);
         this.levelGuide.update(dt, this);

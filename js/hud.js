@@ -146,6 +146,13 @@ HB.HUD = class HUD {
     ctx.fillStyle = "#f8f4ed";
     ctx.fillText(mode, bx + 34, 38);
 
+    // Sound mute indicator pill (press M to toggle)
+    const muted = stateData.audio ? stateData.audio.muted : false;
+    ctx.textAlign = "right";
+    ctx.font = "700 11px 'Segoe UI', system-ui, sans-serif";
+    ctx.fillStyle = muted ? "#f87171" : "#2dd4bf";
+    ctx.fillText(muted ? "🔇 MUTED [M]" : "🔊 SFX ON [M]", bx - 18, 30);
+
     ctx.restore();
 
     // ---------------------------------------------------------

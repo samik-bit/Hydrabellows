@@ -239,11 +239,12 @@
       enter() {
         this.levelId = titleState.selectedLevel.id;
         this.levelName = titleState.selectedLevel.name;
-        this.remainingTime = 90;
+        this.remainingTime = this.levelId >= 2 ? 75 : 90;
+        this.environment.setLevel(this.levelId);
         this.forges = new HB.ForgeSystem();
         this.confluent = new HB.ConfluentBellowsSystem();
         this.bladders = new HB.AirBladderSystem();
-        this.levelGuide.reset();
+        this.levelGuide.reset(this.levelId);
       },
       update(dt, eng) {
         const input = eng.input;

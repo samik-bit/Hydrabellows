@@ -12,10 +12,11 @@ HB.Level1Guide = class Level1Guide {
     this.reset();
   }
 
-  reset() {
+  reset(levelId = 1) {
+    this.levelId = levelId;
     this.step = 0; // 0: Compress, 1: Hub Flow, 2: Bumper Rebound, 3: Sustain Both
     this.sustainTime = 0;
-    this.sustainGoal = 12; // comfortable 12 seconds of both hearths in optimal zone
+    this.sustainGoal = levelId >= 2 ? 16 : 12;
     this.completed = false;
     this.failed = false;
     this.bannerPulse = 0;
@@ -34,19 +35,24 @@ HB.Level1Guide = class Level1Guide {
 
     if (!bladders || !confluent || !forges) return;
 
-    // Gentle beginner cooling on Level 1
+    // Level-tuned cooling rates: calm on Level 1, faster on Level 2 split-lane
+    const coolRate = this.levelId >= 2 ? 5.2 : 3.2;
     for (let i = 0; i < forges.forges.length; i++) {
-      forges.forges[i].coolingRate = 3.2;
+      forges.forges[i].coolingRate = coolRate;
     }
 
-    // Track guided milestones
-    if (bladders.pressure >= 18) this.hasCompressed = true;
-    if (confluent.hub.pressure >= 18) this.hasFlowed = true;
-    if (confluent.forgeHits.west + confluent.forgeHits.east >= 2) this.hasRebounded = true;
+    // Track guided milestones (Level 1 tutorial)
+    if (this.levelId === 1) {
+      if (bladders.pressure >= 18) this.hasCompressed = true;
+      if (confluent.hub.pressure >= 18) this.hasFlowed = true;
+      if (confluent.forgeHits.west + confluent.forgeHits.east >= 2) this.hasRebounded = true;
 
-    if (this.step === 0 && this.hasCompressed) this.step = 1;
-    else if (this.step === 1 && this.hasFlowed) this.step = 2;
-    else if (this.step === 2 && this.hasRebounded) this.step = 3;
+      if (this.step === 0 && this.hasCompressed) this.step = 1;
+      else if (this.step === 1 && this.hasFlowed) this.step = 2;
+      else if (this.step === 2 && this.hasRebounded) this.step = 3;
+    } else {
+      this.step = 3;
+    }
 
     // Check if both linked hearths are in OPTIMAL range (250°C - 850°C)
     const westOk = forges.forges[0].status === "OPTIMAL";
@@ -68,6 +74,12 @@ HB.Level1Guide = class Level1Guide {
   }
 
   getInstructionText() {
+    if (this.levelId >= 2) {
+      return {
+        tag: `LEVEL ${this.levelId}  •  SPLIT-LANE CHALLENGE`,
+        text: `Sustain BOTH forges OPTIMAL (250–850°C) for ${this.sustainGoal}s with faster cooling!`,
+      };
+    }
     switch (this.step) {
       case 0:
         return {

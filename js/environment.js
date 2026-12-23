@@ -18,8 +18,8 @@ HB.AqueductEnvironment = class AqueductEnvironment {
       { id: "east", x: this.w - 168, y: 278, r: 58, label: "EAST FORGE" },
     ];
 
-    // Angled bumper walls (exposed as polygons/segments for future collisions)
-    this.bumpers = [
+    // Base angled bumper walls (Level 1)
+    this.baseBumpers = [
       { x1: 68, y1: 148, x2: 192, y2: 76, color: "#2dd4bf" },
       { x1: this.w - 192, y1: 76, x2: this.w - 68, y2: 148, color: "#2dd4bf" },
       { x1: 56, y1: 548, x2: 186, y2: 668, color: "#f97316" },
@@ -28,6 +28,17 @@ HB.AqueductEnvironment = class AqueductEnvironment {
       { x1: 424, y1: 238, x2: 478, y2: 204, color: "#e3a857" },
       { x1: 802, y1: 204, x2: 856, y2: 238, color: "#e3a857" },
     ];
+
+    // Extra split-lane angled bumpers for Level 2+
+    this.splitLaneBumpers = [
+      { x1: 520, y1: 162, x2: 576, y2: 206, color: "#2dd4bf" },
+      { x1: this.w - 576, y1: 206, x2: this.w - 520, y2: 162, color: "#2dd4bf" },
+      { x1: 492, y1: 500, x2: 556, y2: 454, color: "#f97316" },
+      { x1: this.w - 556, y1: 454, x2: this.w - 492, y2: 500, color: "#f97316" },
+    ];
+
+    this.levelId = 1;
+    this.bumpers = [...this.baseBumpers];
 
     // Animated steam puffs emitted from pipe valves and forge chimneys
     this.steamPuffs = [];
@@ -43,6 +54,15 @@ HB.AqueductEnvironment = class AqueductEnvironment {
     this.forgeEmbers = [];
     for (let i = 0; i < 36; i++) {
       this.forgeEmbers.push(this._makeForgeEmber());
+    }
+  }
+
+  setLevel(levelId) {
+    this.levelId = levelId;
+    if (levelId >= 2) {
+      this.bumpers = [...this.baseBumpers, ...this.splitLaneBumpers];
+    } else {
+      this.bumpers = [...this.baseBumpers];
     }
   }
 

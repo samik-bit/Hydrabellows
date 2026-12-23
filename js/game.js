@@ -343,18 +343,71 @@
       },
     };
 
-    // Paused state
+    // Paused & Settings state
     const pausedState = {
+      view: "pause", // "pause" | "settings"
+      hoverId: null,
+      buttons: [],
+      enter() {
+        this.view = "pause";
+        this.hoverId = null;
+      },
+      _getButtons() {
+        const cx = WIDTH / 2;
+        const bw = 260;
+        const bh = 46;
+        if (this.view === "settings") {
+          return [
+            { id: "audio", label: audio.muted ? "AUDIO: OFF [M]" : "AUDIO: ON [M]", x: cx - bw / 2, y: HEIGHT / 2 - 24, w: bw, h: bh, primary: false },
+            { id: "back", label: "BACK", x: cx - bw / 2, y: HEIGHT / 2 + 40, w: bw, h: bh, primary: true },
+          ];
+        }
+        return [
+          { id: "resume", label: "RESUME", x: cx - bw / 2, y: HEIGHT / 2 - 66, w: bw, h: bh, primary: true },
+          { id: "settings", label: "SETTINGS", x: cx - bw / 2, y: HEIGHT / 2 - 10, w: bw, h: bh, primary: false },
+          { id: "restart", label: "RESTART", x: cx - bw / 2, y: HEIGHT / 2 + 46, w: bw, h: bh, primary: false },
+          { id: "menu", label: "MAIN MENU", x: cx - bw / 2, y: HEIGHT / 2 + 102, w: bw, h: bh, primary: false },
+        ];
+      },
       update(dt, eng) {
-        if (eng.input.wasPressed("Escape") || eng.input.wasPressed("KeyP")) {
-          eng.setState(STATES.PLAYING);
-        } else if (eng.input.wasPressed("Enter")) {
-          eng.setState(STATES.TITLE);
+        const input = eng.input;
+        const ptr = input.pointer;
+        this.buttons = this._getButtons();
+        this.hoverId = null;
+
+        for (let i = 0; i < this.buttons.length; i++) {
+          if (isPointInRect(ptr.x, ptr.y, this.buttons[i])) {
+            this.hoverId = this.buttons[i].id;
+            break;
+          }
+        }
+
+        if (input.wasPressed("KeyM")) {
+          audio.toggleMute();
+        }
+
+        if (input.wasPressed("Escape") || input.wasPressed("KeyP")) {
+          if (this.view === "settings") this.view = "pause";
+          else eng.setState(STATES.PLAYING);
+          return;
+        }
+
+        if (ptr.justClicked && this.hoverId) {
+          if (this.hoverId === "resume") eng.setState(STATES.PLAYING);
+          else if (this.hoverId === "settings") this.view = "settings";
+          else if (this.hoverId === "back") this.view = "pause";
+          else if (this.hoverId === "audio") audio.toggleMute();
+          else if (this.hoverId === "restart") {
+            playingState.enter();
+            eng.setState(STATES.PLAYING);
+          } else if (this.hoverId === "menu") {
+            eng.setState(STATES.TITLE);
+          }
         }
       },
       render(renderer, eng) {
         renderer.drawPlayingScreen(playingState, eng.elapsedTime);
-        renderer.drawPauseOverlay();
+        renderer.drawPauseOverlay(this);
       },
     };
 

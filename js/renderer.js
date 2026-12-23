@@ -677,21 +677,40 @@ HB.Renderer = class Renderer {
     }
   }
 
-  drawPauseOverlay() {
+  drawPauseOverlay(pauseData) {
     const ctx = this.ctx;
+    const cx = this.w / 2;
+    const cy = this.h / 2;
+    const inSettings = pauseData && pauseData.view === "settings";
+
     ctx.save();
-    ctx.fillStyle = "rgba(6, 19, 26, 0.78)";
+    ctx.fillStyle = "rgba(6, 19, 26, 0.80)";
     ctx.fillRect(0, 0, this.w, this.h);
+
+    // Bronze/teal modal card
+    const cw = 420;
+    const ch = inSettings ? 300 : 340;
+    ctx.fillStyle = "rgba(10, 26, 34, 0.96)";
+    this.roundRect(cx - cw / 2, cy - ch / 2, cw, ch, 16);
+    ctx.fill();
+    ctx.strokeStyle = this.colors.bronze;
+    ctx.lineWidth = 2.5;
+    this.roundRect(cx - cw / 2, cy - ch / 2, cw, ch, 16);
+    ctx.stroke();
 
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
-    ctx.font = "800 56px 'Segoe UI', system-ui, sans-serif";
+    ctx.font = "900 40px 'Segoe UI', system-ui, sans-serif";
     ctx.fillStyle = this.colors.bronzeLight;
-    ctx.fillText("PAUSED", this.w / 2, this.h / 2 - 22);
+    ctx.fillText(inSettings ? "SETTINGS" : "PAUSED", cx, cy - ch / 2 + 48);
 
-    ctx.font = "500 20px 'Segoe UI', system-ui, sans-serif";
-    ctx.fillStyle = this.colors.textMuted;
-    ctx.fillText("Press Esc / P to Resume  •  Press Enter for Menu", this.w / 2, this.h / 2 + 34);
+    const buttons = pauseData ? pauseData.buttons : [];
+    for (let i = 0; i < buttons.length; i++) {
+      const btn = buttons[i];
+      const hover = pauseData.hoverId === btn.id ? 1 : 0;
+      this.drawIndustrialButton(btn, btn.label, hover, btn.primary, false);
+    }
+
     ctx.restore();
   }
 

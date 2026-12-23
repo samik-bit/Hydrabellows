@@ -646,6 +646,10 @@ HB.Renderer = class Renderer {
       stateData.confluent.render(ctx, time, stateData.environment);
     }
 
+    if (stateData.forges) {
+      stateData.forges.render(ctx, time);
+    }
+
     if (stateData.bladders) {
       stateData.bladders.render(ctx, time);
     }

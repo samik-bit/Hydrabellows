@@ -224,9 +224,10 @@
       },
     };
 
-    // Playing state (braided delta aqueduct arena with confluent bellows & air bladders)
+    // Playing state (braided delta aqueduct arena with confluent bellows, dual forges & air bladders)
     const playingState = {
       environment: new HB.AqueductEnvironment(),
+      forges: new HB.ForgeSystem(),
       confluent: new HB.ConfluentBellowsSystem(),
       bladders: new HB.AirBladderSystem(),
       embers: createEmbers(16),
@@ -244,7 +245,8 @@
 
         this.environment.update(dt);
         this.bladders.update(dt, input);
-        this.confluent.update(dt, this.bladders, this.environment);
+        this.confluent.update(dt, this.bladders, this.environment, this.forges);
+        this.forges.update(dt);
         updateParticles(this.embers, dt);
       },
       render(renderer, eng) {

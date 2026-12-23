@@ -172,104 +172,142 @@ HB.ConfluentBellowsSystem = class ConfluentBellowsSystem {
       if (p.t >= 1) this.intakePackets.splice(i, 1);
     }
 
-    // 4. Physics update & accurate 2D segment collision for airflow orbs
+    // 4. Sub-stepped physics update & reliable 2D collision detection
+    // Sub-stepping prevents fast orbs from tunneling through bumpers or floodgates.
     const bumpers = environment ? environment.bumpers : [];
     const forges = environment ? environment.forges : [];
+    const SUBSTEPS = 3;
+    const subDt = dt / SUBSTEPS;
+    const MIN_SPEED = 240;
+    const MAX_SPEED = 560;
+    const MAX_BOUNCES = 6;
 
     for (let i = this.airflowOrbs.length - 1; i >= 0; i--) {
       const o = this.airflowOrbs[i];
       o.life += dt;
-      if (o.life >= o.maxLife) {
+      if (o.life >= o.maxLife || o.bounces > MAX_BOUNCES) {
         this.airflowOrbs.splice(i, 1);
         continue;
       }
 
-      // Record motion trail
+      // Record motion trail once per frame
       o.trail.push({ x: o.x, y: o.y });
       if (o.trail.length > 10) o.trail.shift();
 
-      o.x += o.vx * dt;
-      o.y += o.vy * dt;
+      let destroyed = false;
 
-      // Collide with angled bumper walls
-      for (let b = 0; b < bumpers.length; b++) {
-        const seg = bumpers[b];
-        const cp = this._closestPointOnSegment(o.x, o.y, seg.x1, seg.y1, seg.x2, seg.y2);
-        const dx = o.x - cp.x;
-        const dy = o.y - cp.y;
-        const dist = Math.hypot(dx, dy);
-        const hitRadius = o.r + 9; // orb radius + half bumper thickness
+      for (let step = 0; step < SUBSTEPS; step++) {
+        // Clamp orb speed for consistent, smooth movement across all levels
+        const curSpd = Math.hypot(o.vx, o.vy);
+        if (curSpd > 0.001) {
+          const clamped = Math.max(MIN_SPEED, Math.min(MAX_SPEED, curSpd));
+          o.vx = (o.vx / curSpd) * clamped;
+          o.vy = (o.vy / curSpd) * clamped;
+        }
 
-        if (dist < hitRadius && dist > 0.0001) {
-          const nx = dx / dist;
-          const ny = dy / dist;
-          const dot = o.vx * nx + o.vy * ny;
+        o.x += o.vx * subDt;
+        o.y += o.vy * subDt;
 
-          if (dot < 0) {
-            // Standard 2D reflection: v' = v - 2(v·n)n
-            o.vx -= 2 * dot * nx;
-            o.vy -= 2 * dot * ny;
-            // Push cleanly outside the bumper to prevent sticking
-            o.x = cp.x + nx * (hitRadius + 1);
-            o.y = cp.y + ny * (hitRadius + 1);
-            o.bounces += 1;
-            o.color = "#fdba74";
+        // Keep airflow inside the outer aqueduct walls (below HUD)
+        const topWall = 68 + o.r;
+        const bottomWall = this.h - 80 - o.r;
+        if (o.y < topWall) {
+          o.y = topWall;
+          o.vy = Math.abs(o.vy);
+          o.bounces += 1;
+        } else if (o.y > bottomWall) {
+          o.y = bottomWall;
+          o.vy = -Math.abs(o.vy);
+          o.bounces += 1;
+        }
 
-            // Gentle aim-assist toward the nearest forge after the first bounce so shots feel crisp
-            if (o.bounces === 1 && forges.length === 2) {
-              const targetForge = o.x < this.w / 2 ? forges[0] : forges[1];
-              const fdx = targetForge.x - o.x;
-              const fdy = targetForge.y - o.y;
-              const flen = Math.hypot(fdx, fdy) || 1;
-              const spd = Math.hypot(o.vx, o.vy);
-              o.vx = (fdx / flen) * spd;
-              o.vy = (fdy / flen) * spd;
+        // Collide with angled bumper walls
+        for (let b = 0; b < bumpers.length; b++) {
+          const seg = bumpers[b];
+          const cp = this._closestPointOnSegment(o.x, o.y, seg.x1, seg.y1, seg.x2, seg.y2);
+          const dx = o.x - cp.x;
+          const dy = o.y - cp.y;
+          const dist = Math.hypot(dx, dy);
+          const hitRadius = o.r + 9; // orb radius + half bumper thickness
+
+          if (dist < hitRadius) {
+            // Handle exact center overlap cleanly using the segment normal
+            let nx = 0;
+            let ny = -1;
+            if (dist > 0.0001) {
+              nx = dx / dist;
+              ny = dy / dist;
+            } else {
+              const sdx = seg.x2 - seg.x1;
+              const sdy = seg.y2 - seg.y1;
+              const slen = Math.hypot(sdx, sdy) || 1;
+              nx = -sdy / slen;
+              ny = sdx / slen;
             }
 
-            this._triggerReboundFX(cp.x, cp.y, seg.color, b);
+            const dot = o.vx * nx + o.vy * ny;
+            // Always push out along normal so orbs never get stuck inside a bumper
+            o.x = cp.x + nx * (hitRadius + 1.5);
+            o.y = cp.y + ny * (hitRadius + 1.5);
+
+            if (dot < 0) {
+              // Standard 2D reflection: v' = v - 2(v·n)n
+              o.vx -= 2 * dot * nx;
+              o.vy -= 2 * dot * ny;
+              o.bounces += 1;
+              o.color = "#fdba74";
+
+              // Gentle redirect toward nearest forge on first bounce
+              if (o.bounces === 1 && forges.length === 2) {
+                const targetForge = o.x < this.w / 2 ? forges[0] : forges[1];
+                const fdx = targetForge.x - o.x;
+                const fdy = targetForge.y - o.y;
+                const flen = Math.hypot(fdx, fdy) || 1;
+                const spd = Math.max(MIN_SPEED, Math.min(MAX_SPEED, Math.hypot(o.vx, o.vy)));
+                o.vx = (fdx / flen) * spd;
+                o.vy = (fdy / flen) * spd;
+              }
+
+              this._triggerReboundFX(cp.x, cp.y, seg.color, b);
+            }
           }
         }
-      }
 
-      // Check silted floodgate lock collision (interrupts airflow when CLOSED)
-      if (environment && typeof environment.checkFloodgateBlock === "function") {
-        const gate = environment.checkFloodgateBlock(o.x, o.y, o.r);
-        if (gate) {
-          this._triggerReboundFX(o.x, o.y, "#ef4444", gate.id);
-          this.airflowOrbs.splice(i, 1);
-          continue;
-        }
-      }
-
-      // Check forge hits — ONLY bounced airflow activates/boosts the forge!
-      if (o.bounces >= 1) {
-        let hitForge = false;
-        for (let f = 0; f < forges.length; f++) {
-          const forge = forges[f];
-          if (Math.hypot(o.x - forge.x, o.y - forge.y) <= forge.r + o.r) {
-            if (forge.id === "west") {
-              this.forgeBoost.west = Math.min(1, this.forgeBoost.west + 0.32);
-              this.forgeHits.west += 1;
-            } else {
-              this.forgeBoost.east = Math.min(1, this.forgeBoost.east + 0.32);
-              this.forgeHits.east += 1;
-            }
-            if (forgeSystem) {
-              forgeSystem.addAirflow(forge.id, 10.5);
-            }
-            this._triggerReboundFX(o.x, o.y, "#f97316", `forge-${forge.id}`);
-            hitForge = true;
+        // Check silted floodgate lock collision (interrupts airflow when CLOSED)
+        if (environment && typeof environment.checkFloodgateBlock === "function") {
+          const gate = environment.checkFloodgateBlock(o.x, o.y, o.r);
+          if (gate) {
+            this._triggerReboundFX(o.x, o.y, "#ef4444", gate.id);
+            destroyed = true;
             break;
           }
         }
-        if (hitForge) {
-          this.airflowOrbs.splice(i, 1);
-          continue;
+
+        // Check forge hits — ONLY bounced airflow activates/boosts the forge!
+        if (o.bounces >= 1) {
+          for (let f = 0; f < forges.length; f++) {
+            const forge = forges[f];
+            if (Math.hypot(o.x - forge.x, o.y - forge.y) <= forge.r + o.r) {
+              if (forge.id === "west") {
+                this.forgeBoost.west = Math.min(1, this.forgeBoost.west + 0.32);
+                this.forgeHits.west += 1;
+              } else {
+                this.forgeBoost.east = Math.min(1, this.forgeBoost.east + 0.32);
+                this.forgeHits.east += 1;
+              }
+              if (forgeSystem) {
+                forgeSystem.addAirflow(forge.id, 10.5);
+              }
+              this._triggerReboundFX(o.x, o.y, "#f97316", `forge-${forge.id}`);
+              destroyed = true;
+              break;
+            }
+          }
+          if (destroyed) break;
         }
       }
 
-      // Remove out-of-bounds orbs
-      if (o.x < -30 || o.x > this.w + 30 || o.y < -30 || o.y > this.h + 30) {
+      if (destroyed || o.x < -30 || o.x > this.w + 30 || o.y < -30 || o.y > this.h + 30) {
         this.airflowOrbs.splice(i, 1);
       }
     }

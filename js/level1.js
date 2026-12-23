@@ -1,0 +1,190 @@
+/**
+ * Hydra Bellows - Level 1 Guided Beginner Stage (Tideforge Lock)
+ * Walks players through air bladder compression, confluent bellows distribution,
+ * angled bumper rebounds, and sustaining both linked hearths.
+ */
+window.HB = window.HB || {};
+
+HB.Level1Guide = class Level1Guide {
+  constructor() {
+    this.w = HB.CONFIG.WIDTH;
+    this.h = HB.CONFIG.HEIGHT;
+    this.reset();
+  }
+
+  reset() {
+    this.step = 0; // 0: Compress, 1: Hub Flow, 2: Bumper Rebound, 3: Sustain Both
+    this.sustainTime = 0;
+    this.sustainGoal = 12; // comfortable 12 seconds of both hearths in optimal zone
+    this.completed = false;
+    this.failed = false;
+    this.bannerPulse = 0;
+    this.hasCompressed = false;
+    this.hasFlowed = false;
+    this.hasRebounded = false;
+  }
+
+  update(dt, stateData) {
+    if (this.completed || this.failed) return;
+
+    this.bannerPulse += dt * 4;
+    const bladders = stateData.bladders;
+    const confluent = stateData.confluent;
+    const forges = stateData.forges;
+
+    if (!bladders || !confluent || !forges) return;
+
+    // Gentle beginner cooling on Level 1
+    for (let i = 0; i < forges.forges.length; i++) {
+      forges.forges[i].coolingRate = 3.2;
+    }
+
+    // Track guided milestones
+    if (bladders.pressure >= 18) this.hasCompressed = true;
+    if (confluent.hub.pressure >= 18) this.hasFlowed = true;
+    if (confluent.forgeHits.west + confluent.forgeHits.east >= 2) this.hasRebounded = true;
+
+    if (this.step === 0 && this.hasCompressed) this.step = 1;
+    else if (this.step === 1 && this.hasFlowed) this.step = 2;
+    else if (this.step === 2 && this.hasRebounded) this.step = 3;
+
+    // Check if both linked hearths are in OPTIMAL range (250°C - 850°C)
+    const westOk = forges.forges[0].status === "OPTIMAL";
+    const eastOk = forges.forges[1].status === "OPTIMAL";
+
+    if (westOk && eastOk) {
+      this.sustainTime = Math.min(this.sustainGoal, this.sustainTime + dt);
+      if (this.sustainTime >= this.sustainGoal) {
+        this.completed = true;
+      }
+    } else {
+      // Gentle decay instead of harsh reset
+      this.sustainTime = Math.max(0, this.sustainTime - dt * 0.4);
+    }
+
+    if (stateData.remainingTime <= 0 && !this.completed) {
+      this.failed = true;
+    }
+  }
+
+  getInstructionText() {
+    switch (this.step) {
+      case 0:
+        return {
+          tag: "STEP 1 / 4  •  AIR BLADDERS",
+          text: "Hold SPACE (or click & hold a bladder) to compress air.",
+        };
+      case 1:
+        return {
+          tag: "STEP 2 / 4  •  CONFLUENT BELLOWS",
+          text: "Air feeds the Central Hub — keep pumping to build flow.",
+        };
+      case 2:
+        return {
+          tag: "STEP 3 / 4  •  BUMPER REBOUNDS",
+          text: "Airflow ricochets off angled bumpers to heat both forges.",
+        };
+      default:
+        return {
+          tag: "OBJECTIVE  •  SUSTAIN BOTH HEARTHS",
+          text: "Keep West & East Forge OPTIMAL (250–850°C) for 12s.",
+        };
+    }
+  }
+
+  render(ctx, time) {
+    // 1. Compact Guided Objective Banner beneath top bar
+    const info = this.getInstructionText();
+    const bW = 540;
+    const bH = 54;
+    const bx = this.w / 2 - bW / 2;
+    const by = 72;
+
+    ctx.save();
+    ctx.fillStyle = "rgba(6, 19, 26, 0.86)";
+    this._roundRect(ctx, bx, by, bW, bH, 10);
+    ctx.fill();
+    ctx.strokeStyle = this.step === 3 ? "#2dd4bf" : "#e3a857";
+    ctx.lineWidth = 1.6;
+    this._roundRect(ctx, bx, by, bW, bH, 10);
+    ctx.stroke();
+
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.font = "800 10px 'Segoe UI', system-ui, sans-serif";
+    ctx.fillStyle = this.step === 3 ? "#2dd4bf" : "#fdba74";
+    ctx.fillText(info.tag, this.w / 2, by + 13);
+
+    ctx.font = "600 13px 'Segoe UI', system-ui, sans-serif";
+    ctx.fillStyle = "#f8f4ed";
+    ctx.fillText(info.text, this.w / 2, by + 29);
+
+    // Sustain progress mini-bar
+    const progW = 360;
+    const progH = 6;
+    const px = this.w / 2 - progW / 2;
+    const py = by + 42;
+    const pct = this.sustainTime / this.sustainGoal;
+
+    ctx.fillStyle = "rgba(255, 255, 255, 0.12)";
+    this._roundRect(ctx, px, py, progW, progH, 3);
+    ctx.fill();
+    if (pct > 0) {
+      ctx.fillStyle = pct >= 1 ? "#2dd4bf" : "#f97316";
+      this._roundRect(ctx, px, py, Math.max(6, progW * pct), progH, 3);
+      ctx.fill();
+    }
+    ctx.restore();
+
+    // 2. Stage Complete or Time Up overlay
+    if (this.completed || this.failed) {
+      ctx.save();
+      ctx.fillStyle = "rgba(6, 19, 26, 0.80)";
+      ctx.fillRect(0, 0, this.w, this.h);
+
+      const cx = this.w / 2;
+      const cy = this.h / 2;
+      const glow = this.completed ? "rgba(45, 212, 191, 0.25)" : "rgba(239, 68, 68, 0.25)";
+      const halo = ctx.createRadialGradient(cx, cy, 20, cx, cy, 260);
+      halo.addColorStop(0, glow);
+      halo.addColorStop(1, "rgba(0,0,0,0)");
+      ctx.fillStyle = halo;
+      ctx.fillRect(0, 0, this.w, this.h);
+
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.font = "900 54px 'Segoe UI', system-ui, sans-serif";
+      ctx.fillStyle = this.completed ? "#2dd4bf" : "#f87171";
+      ctx.fillText(this.completed ? "STAGE COMPLETE!" : "TIME EXPIRED", cx, cy - 36);
+
+      ctx.font = "600 20px 'Segoe UI', system-ui, sans-serif";
+      ctx.fillStyle = "#f8f4ed";
+      ctx.fillText(
+        this.completed
+          ? "Both linked hearths sustained in Tideforge Lock."
+          : "Try keeping both forges between 250°C and 850°C.",
+        cx,
+        cy + 18
+      );
+
+      ctx.font = "700 16px 'Segoe UI', system-ui, sans-serif";
+      ctx.fillStyle = "#fde68a";
+      ctx.fillText("Press ENTER to Replay   •   Press ESC for Main Menu", cx, cy + 68);
+      ctx.restore();
+    }
+  }
+
+  _roundRect(ctx, x, y, w, h, r) {
+    ctx.beginPath();
+    ctx.moveTo(x + r, y);
+    ctx.lineTo(x + w - r, y);
+    ctx.quadraticCurveTo(x + w, y, x + w, y + r);
+    ctx.lineTo(x + w, y + h - r);
+    ctx.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
+    ctx.lineTo(x + r, y + h);
+    ctx.quadraticCurveTo(x, y + h, x, y + h - r);
+    ctx.lineTo(x, y + r);
+    ctx.quadraticCurveTo(x, y, x + r, y);
+    ctx.closePath();
+  }
+};

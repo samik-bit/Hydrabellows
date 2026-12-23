@@ -659,6 +659,10 @@ HB.Renderer = class Renderer {
     if (stateData.hud) {
       stateData.hud.render(ctx, time, stateData);
     }
+
+    if (stateData.levelGuide) {
+      stateData.levelGuide.render(ctx, time);
+    }
   }
 
   drawPauseOverlay() {

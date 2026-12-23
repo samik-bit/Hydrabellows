@@ -224,12 +224,13 @@
       },
     };
 
-    // Playing state (braided delta aqueduct arena with confluent bellows, dual forges & air bladders)
+    // Playing state (braided delta aqueduct arena with Level 1 guided stage)
     const playingState = {
       environment: new HB.AqueductEnvironment(),
       forges: new HB.ForgeSystem(),
       confluent: new HB.ConfluentBellowsSystem(),
       bladders: new HB.AirBladderSystem(),
+      levelGuide: new HB.Level1Guide(),
       hud: new HB.HUD(),
       embers: createEmbers(16),
       levelId: LEVELS[0].id,
@@ -239,9 +240,22 @@
         this.levelId = titleState.selectedLevel.id;
         this.levelName = titleState.selectedLevel.name;
         this.remainingTime = 90;
+        this.forges = new HB.ForgeSystem();
+        this.confluent = new HB.ConfluentBellowsSystem();
+        this.bladders = new HB.AirBladderSystem();
+        this.levelGuide.reset();
       },
       update(dt, eng) {
         const input = eng.input;
+
+        if (this.levelGuide.completed || this.levelGuide.failed) {
+          if (input.wasPressed("Enter")) {
+            this.enter();
+          } else if (input.wasPressed("Escape")) {
+            eng.setState(STATES.TITLE);
+          }
+          return;
+        }
 
         if (input.wasPressed("Escape") || input.wasPressed("KeyP")) {
           eng.setState(STATES.PAUSED);
@@ -254,6 +268,7 @@
         this.bladders.update(dt, input);
         this.confluent.update(dt, this.bladders, this.environment, this.forges);
         this.forges.update(dt);
+        this.levelGuide.update(dt, this);
         this.hud.update(dt, this);
         updateParticles(this.embers, dt);
       },

@@ -329,7 +329,7 @@
         if (this.bladders.pressure > prevP + 0.05) {
           this.audio.playBellows();
         }
-        this.confluent.update(dt, this.bladders, this.environment, this.forges);
+        this.confluent.update(dt, this.bladders, this.environment, this.forges, this.audio);
         this.forges.update(dt);
         this.levelGuide.update(dt, this);
         if (this.levelGuide.completed) {

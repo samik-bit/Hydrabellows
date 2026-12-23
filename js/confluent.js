@@ -110,7 +110,7 @@ HB.ConfluentBellowsSystem = class ConfluentBellowsSystem {
     }
   }
 
-  update(dt, bladderSystem, environment, forgeSystem) {
+  update(dt, bladderSystem, environment, forgeSystem, audio) {
     if (!bladderSystem) return;
 
     // 1. Transfer compressed air from the bladder tank into the confluent hub
@@ -269,6 +269,9 @@ HB.ConfluentBellowsSystem = class ConfluentBellowsSystem {
               }
 
               this._triggerReboundFX(cp.x, cp.y, seg.color, b);
+              if (audio && typeof audio.playRebound === "function") {
+                audio.playRebound();
+              }
             }
           }
         }

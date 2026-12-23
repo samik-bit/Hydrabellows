@@ -92,7 +92,61 @@ HB.Level1Guide = class Level1Guide {
     }
   }
 
+  _drawSpotlight(ctx, x, y, r, label, time, color = "#fde047") {
+    const pulse = 1 + Math.sin(time * 6) * 0.08;
+    const bounceY = Math.sin(time * 5) * 5;
+
+    ctx.save();
+    // Pulsing target ring
+    ctx.strokeStyle = color;
+    ctx.lineWidth = 3;
+    ctx.setLineDash([8, 6]);
+    ctx.lineDashOffset = -time * 24;
+    ctx.beginPath();
+    ctx.arc(x, y, r * pulse, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.setLineDash([]);
+
+    // Floating callout pill above the object
+    if (label) {
+      const ly = y - r - 30 + bounceY;
+      ctx.font = "800 11px 'Segoe UI', system-ui, sans-serif";
+      const tw = ctx.measureText(label).width;
+      const pw = tw + 18;
+      const ph = 22;
+
+      ctx.fillStyle = "rgba(6, 19, 26, 0.92)";
+      this._roundRect(ctx, x - pw / 2, ly - ph / 2, pw, ph, 6);
+      ctx.fill();
+      ctx.strokeStyle = color;
+      ctx.lineWidth = 1.5;
+      this._roundRect(ctx, x - pw / 2, ly - ph / 2, pw, ph, 6);
+      ctx.stroke();
+
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillStyle = color;
+      ctx.fillText(label, x, ly + 0.5);
+    }
+    ctx.restore();
+  }
+
   render(ctx, time) {
+    // 0. In-world interactive tutorial spotlights on important objects
+    if (!this.completed && !this.failed) {
+      if (this.step === 0) {
+        this._drawSpotlight(ctx, 365, 215, 62, "HOLD SPACE OR CLICK", time, "#2dd4bf");
+      } else if (this.step === 1) {
+        this._drawSpotlight(ctx, this.w / 2, 362, 74, "BELLOWS HUB FILLING", time, "#fde047");
+      } else if (this.step === 2) {
+        this._drawSpotlight(ctx, 451, 221, 44, "ANGLED BUMPER", time, "#fdba74");
+        this._drawSpotlight(ctx, 829, 221, 44, "ANGLED BUMPER", time, "#fdba74");
+      } else if (this.step === 3 && this.sustainTime < 3) {
+        this._drawSpotlight(ctx, 168, 278, 76, "KEEP OPTIMAL", time, "#2dd4bf");
+        this._drawSpotlight(ctx, this.w - 168, 278, 76, "KEEP OPTIMAL", time, "#2dd4bf");
+      }
+    }
+
     // 1. Compact Guided Objective Banner beneath top bar
     const info = this.getInstructionText();
     const bW = 540;

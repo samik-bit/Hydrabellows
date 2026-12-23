@@ -642,6 +642,10 @@ HB.Renderer = class Renderer {
       this.clearBackground(time);
     }
 
+    if (stateData.confluent) {
+      stateData.confluent.render(ctx, time);
+    }
+
     if (stateData.bladders) {
       stateData.bladders.render(ctx, time);
     }

@@ -230,10 +230,15 @@
       forges: new HB.ForgeSystem(),
       confluent: new HB.ConfluentBellowsSystem(),
       bladders: new HB.AirBladderSystem(),
+      hud: new HB.HUD(),
       embers: createEmbers(16),
+      levelId: LEVELS[0].id,
       levelName: LEVELS[0].name,
+      remainingTime: 90,
       enter() {
+        this.levelId = titleState.selectedLevel.id;
         this.levelName = titleState.selectedLevel.name;
+        this.remainingTime = 90;
       },
       update(dt, eng) {
         const input = eng.input;
@@ -243,10 +248,13 @@
           return;
         }
 
+        this.remainingTime = Math.max(0, this.remainingTime - dt);
+
         this.environment.update(dt);
         this.bladders.update(dt, input);
         this.confluent.update(dt, this.bladders, this.environment, this.forges);
         this.forges.update(dt);
+        this.hud.update(dt, this);
         updateParticles(this.embers, dt);
       },
       render(renderer, eng) {

@@ -143,7 +143,7 @@ HB.Level1Guide = class Level1Guide {
     ctx.restore();
   }
 
-  render(ctx, time) {
+  render(ctx, time, stateData) {
     // 0. In-world interactive tutorial spotlights on important objects
     if (!this.completed && !this.failed) {
       if (this.step === 0) {
@@ -202,40 +202,76 @@ HB.Level1Guide = class Level1Guide {
     }
     ctx.restore();
 
-    // 2. Stage Complete or Time Up overlay
+    // 2. Complete Victory / Failure Screen with Performance Summary
     if (this.completed || this.failed) {
+      const rem = stateData ? Math.max(0, Math.ceil(stateData.remainingTime || 0)) : 0;
+      const westHits = stateData && stateData.confluent ? stateData.confluent.forgeHits.west : 0;
+      const eastHits = stateData && stateData.confluent ? stateData.confluent.forgeHits.east : 0;
+      const rating = !this.completed ? "—" : rem >= 40 ? "S" : rem >= 22 ? "A" : "B";
+
       ctx.save();
-      ctx.fillStyle = "rgba(6, 19, 26, 0.80)";
+      ctx.fillStyle = "rgba(6, 19, 26, 0.86)";
       ctx.fillRect(0, 0, this.w, this.h);
 
       const cx = this.w / 2;
       const cy = this.h / 2;
-      const glow = this.completed ? "rgba(45, 212, 191, 0.25)" : "rgba(239, 68, 68, 0.25)";
-      const halo = ctx.createRadialGradient(cx, cy, 20, cx, cy, 260);
-      halo.addColorStop(0, glow);
-      halo.addColorStop(1, "rgba(0,0,0,0)");
-      ctx.fillStyle = halo;
-      ctx.fillRect(0, 0, this.w, this.h);
+
+      // Summary card
+      const cw = 520;
+      const ch = 320;
+      ctx.fillStyle = "rgba(10, 26, 34, 0.96)";
+      this._roundRect(ctx, cx - cw / 2, cy - ch / 2, cw, ch, 16);
+      ctx.fill();
+      ctx.strokeStyle = this.completed ? "#2dd4bf" : "#ef4444";
+      ctx.lineWidth = 2.5;
+      this._roundRect(ctx, cx - cw / 2, cy - ch / 2, cw, ch, 16);
+      ctx.stroke();
 
       ctx.textAlign = "center";
       ctx.textBaseline = "middle";
-      ctx.font = "900 54px 'Segoe UI', system-ui, sans-serif";
+      ctx.font = "900 42px 'Segoe UI', system-ui, sans-serif";
       ctx.fillStyle = this.completed ? "#2dd4bf" : "#f87171";
-      ctx.fillText(this.completed ? "STAGE COMPLETE!" : "TIME EXPIRED", cx, cy - 36);
+      ctx.fillText(this.completed ? "VICTORY!" : "STAGE FAILED", cx, cy - 102);
 
-      ctx.font = "600 20px 'Segoe UI', system-ui, sans-serif";
-      ctx.fillStyle = "#f8f4ed";
+      ctx.font = "600 16px 'Segoe UI', system-ui, sans-serif";
+      ctx.fillStyle = "#9cc2c8";
       ctx.fillText(
-        this.completed
-          ? "Both linked hearths sustained in Tideforge Lock."
-          : "Try keeping both forges between 250°C and 850°C.",
+        `Level ${this.levelId} — ${this.completed ? "Both hearths sustained" : "Time expired before target"}`,
         cx,
-        cy + 18
+        cy - 62
       );
 
-      ctx.font = "700 16px 'Segoe UI', system-ui, sans-serif";
-      ctx.fillStyle = "#fde68a";
-      ctx.fillText("Press ENTER to Replay   •   Press ESC for Main Menu", cx, cy + 68);
+      // Performance summary metrics
+      const stats = [
+        `SUSTAIN: ${this.sustainTime.toFixed(1)}s / ${this.sustainGoal}s`,
+        `TIME LEFT: ${rem}s`,
+        `FORGE HITS: W ${westHits}  •  E ${eastHits}`,
+        `RATING: ${rating}`,
+      ];
+      ctx.font = "700 15px 'Segoe UI', system-ui, sans-serif";
+      ctx.fillStyle = "#f8f4ed";
+      for (let i = 0; i < stats.length; i++) {
+        ctx.fillText(stats[i], cx, cy - 16 + i * 26);
+      }
+
+      // Action buttons (visual hints + keyboard controls)
+      const btnY = cy + 104;
+      ctx.fillStyle = "#f97316";
+      this._roundRect(ctx, cx - 168, btnY, 154, 42, 8);
+      ctx.fill();
+      ctx.fillStyle = "#1e2c33";
+      this._roundRect(ctx, cx + 14, btnY, 154, 42, 8);
+      ctx.fill();
+      ctx.strokeStyle = "#b87333";
+      ctx.lineWidth = 1.5;
+      this._roundRect(ctx, cx + 14, btnY, 154, 42, 8);
+      ctx.stroke();
+
+      ctx.font = "800 14px 'Segoe UI', system-ui, sans-serif";
+      ctx.fillStyle = "#ffffff";
+      ctx.fillText("RETRY [ENTER]", cx - 91, btnY + 21);
+      ctx.fillText("MENU [ESC]", cx + 91, btnY + 21);
+
       ctx.restore();
     }
   }

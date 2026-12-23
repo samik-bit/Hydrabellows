@@ -257,9 +257,15 @@
         const input = eng.input;
 
         if (this.levelGuide.completed || this.levelGuide.failed) {
-          if (input.wasPressed("Enter")) {
+          const ptr = input.pointer;
+          const cx = WIDTH / 2;
+          const btnY = HEIGHT / 2 + 104;
+          const clickRetry = ptr.justClicked && ptr.x >= cx - 168 && ptr.x <= cx - 14 && ptr.y >= btnY && ptr.y <= btnY + 42;
+          const clickMenu = ptr.justClicked && ptr.x >= cx + 14 && ptr.x <= cx + 168 && ptr.y >= btnY && ptr.y <= btnY + 42;
+
+          if (input.wasPressed("Enter") || clickRetry) {
             this.enter();
-          } else if (input.wasPressed("Escape")) {
+          } else if (input.wasPressed("Escape") || clickMenu) {
             eng.setState(STATES.TITLE);
           }
           return;

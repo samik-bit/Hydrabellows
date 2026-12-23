@@ -661,7 +661,7 @@ HB.Renderer = class Renderer {
     }
 
     if (stateData.levelGuide) {
-      stateData.levelGuide.render(ctx, time);
+      stateData.levelGuide.render(ctx, time, stateData);
     }
   }
 

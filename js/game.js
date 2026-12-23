@@ -71,6 +71,41 @@
       throw new Error("Could not find #game-canvas element.");
     }
 
+    // Progression state persisted via localStorage (Level 1 unlocked initially)
+    const progression = {
+      unlockedMaxLevel: 1,
+      completed: {},
+      load() {
+        try {
+          const raw = localStorage.getItem("hydra_bellows_progress");
+          if (raw) {
+            const parsed = JSON.parse(raw);
+            this.unlockedMaxLevel = Math.max(1, parsed.unlockedMaxLevel || 1);
+            this.completed = parsed.completed || {};
+          }
+        } catch (_) {}
+      },
+      save() {
+        try {
+          localStorage.setItem(
+            "hydra_bellows_progress",
+            JSON.stringify({ unlockedMaxLevel: this.unlockedMaxLevel, completed: this.completed })
+          );
+        } catch (_) {}
+      },
+      isUnlocked(levelId) {
+        return levelId <= this.unlockedMaxLevel;
+      },
+      markComplete(levelId) {
+        this.completed[levelId] = true;
+        if (levelId + 1 > this.unlockedMaxLevel) {
+          this.unlockedMaxLevel = levelId + 1;
+        }
+        this.save();
+      },
+    };
+    progression.load();
+
     const engine = new HB.GameEngine(canvas);
     const audio = new HB.AudioManager();
 
@@ -121,6 +156,7 @@
       pendingView: null,
       transitionAlpha: 1,
       selectedLevel: LEVELS[0],
+      progression,
       hoverStates: {},
 
       menuButtons: [
@@ -218,7 +254,7 @@
             this.switchView("main");
           } else if (hoveredId.startsWith("level-")) {
             const match = this.levelButtons.find((b) => b.id === hoveredId);
-            if (match) {
+            if (match && this.progression.isUnlocked(match.level.id)) {
               this.selectedLevel = match.level;
             }
           }
@@ -271,6 +307,11 @@
           return;
         }
 
+        if (input.wasPressed("KeyR")) {
+          this.enter();
+          return;
+        }
+
         if (input.wasPressed("KeyM")) {
           this.audio.toggleMute();
         }
@@ -291,6 +332,9 @@
         this.confluent.update(dt, this.bladders, this.environment, this.forges);
         this.forges.update(dt);
         this.levelGuide.update(dt, this);
+        if (this.levelGuide.completed) {
+          progression.markComplete(this.levelId);
+        }
         this.hud.update(dt, this);
         updateParticles(this.embers, dt);
       },

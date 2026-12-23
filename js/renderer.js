@@ -577,12 +577,16 @@ HB.Renderer = class Renderer {
     for (let i = 0; i < stateData.levelButtons.length; i++) {
       const btn = stateData.levelButtons[i];
       const lvl = btn.level;
+      const prog = stateData.progression;
+      const isUnlocked = !prog || prog.isUnlocked(lvl.id);
+      const isComplete = prog && Boolean(prog.completed[lvl.id]);
       const isSelected = stateData.selectedLevel.id === lvl.id;
-      const hoverAmount = stateData.hoverStates[btn.id] || 0;
-
-      this.drawIndustrialButton(btn, "", hoverAmount, false, isSelected);
+      const hoverAmount = isUnlocked ? stateData.hoverStates[btn.id] || 0 : 0;
 
       ctx.save();
+      if (!isUnlocked) ctx.globalAlpha = 0.55;
+      this.drawIndustrialButton(btn, "", hoverAmount, false, isSelected);
+
       ctx.textAlign = "left";
       ctx.textBaseline = "middle";
       ctx.font = "800 19px 'Segoe UI', system-ui, sans-serif";
@@ -591,12 +595,20 @@ HB.Renderer = class Renderer {
 
       ctx.font = "500 14px 'Segoe UI', system-ui, sans-serif";
       ctx.fillStyle = this.colors.textMuted;
-      ctx.fillText(lvl.desc, btn.x + 24, btn.y + 58);
+      ctx.fillText(isUnlocked ? lvl.desc : "Complete Level 1 to unlock this stage.", btn.x + 24, btn.y + 58);
 
       ctx.textAlign = "right";
-      ctx.font = "700 13px 'Segoe UI', system-ui, sans-serif";
-      ctx.fillStyle = isSelected ? this.colors.hydraTeal : this.colors.bronzeLight;
-      ctx.fillText(lvl.difficulty.toUpperCase(), btn.x + btn.w - 24, btn.y + 30);
+      ctx.font = "700 12px 'Segoe UI', system-ui, sans-serif";
+      if (isComplete) {
+        ctx.fillStyle = "#2dd4bf";
+        ctx.fillText("✓ COMPLETE", btn.x + btn.w - 24, btn.y + 30);
+      } else if (!isUnlocked) {
+        ctx.fillStyle = "#f87171";
+        ctx.fillText("🔒 LOCKED", btn.x + btn.w - 24, btn.y + 30);
+      } else {
+        ctx.fillStyle = isSelected ? this.colors.hydraTeal : this.colors.bronzeLight;
+        ctx.fillText(lvl.difficulty.toUpperCase(), btn.x + btn.w - 24, btn.y + 30);
+      }
       ctx.restore();
     }
 

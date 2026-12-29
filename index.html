@@ -37,17 +37,14 @@
     </header>
 
     <main class="canvas-wrap">
-      <canvas id="gameCanvas" width="960" height="540"></canvas>
+      <canvas id="gameCanvas" width="1280" height="720"></canvas>
 
       <div id="overlay" class="overlay visible">
         <div class="overlay-card">
           <h1 id="overlayTitle">HYDRA BELLOWS</h1>
-          <p id="overlaySubtitle">
-            Collect glowing <strong>Aether Orbs</strong> to build your combo.
-            Dodge incoming <strong>Void Shards</strong>.
-          </p>
+          <p id="overlaySubtitle" class="hidden"></p>
 
-          <div id="rulesSection" class="info-section">
+          <div id="rulesSection" class="info-section hidden">
             <h2>Rules &amp; Regulations</h2>
             <ul>
               <li>Complete all 5 levels in order.</li>
@@ -59,7 +56,7 @@
             </ul>
           </div>
 
-          <div id="howToPlaySection" class="info-section">
+          <div id="howToPlaySection" class="info-section hidden">
             <h2>How to Play</h2>
             <div class="controls-grid">
               <div><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> / <kbd>↑</kbd><kbd>↓</kbd><kbd>←</kbd><kbd>→</kbd> : Move the player</div>

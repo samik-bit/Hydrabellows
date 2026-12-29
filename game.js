@@ -237,9 +237,9 @@
   function showMenu() {
     state.status = "menu";
     overlayTitle.textContent = "HYDRA BELLOWS";
-    overlaySubtitle.innerHTML = "Collect glowing <strong>Aether Orbs</strong> to build your combo. Dodge incoming <strong>Void Shards</strong>.";
-    rulesSection.classList.remove("hidden");
-    howToPlaySection.classList.remove("hidden");
+    overlaySubtitle.classList.add("hidden");
+    rulesSection.classList.add("hidden");
+    howToPlaySection.classList.add("hidden");
     levelSelectSection.classList.add("hidden");
     finalStatsEl.classList.add("hidden");
     startBtn.textContent = "START GAME";
@@ -248,10 +248,25 @@
     overlay.classList.add("visible");
   }
 
+  function showBriefing() {
+    state.status = "briefing";
+    overlayTitle.textContent = "HYDRA BELLOWS";
+    overlaySubtitle.classList.add("hidden");
+    rulesSection.classList.remove("hidden");
+    howToPlaySection.classList.remove("hidden");
+    levelSelectSection.classList.add("hidden");
+    finalStatsEl.classList.add("hidden");
+    startBtn.textContent = "SELECT LEVEL";
+    startBtn.classList.remove("hidden");
+    backToMenuBtn.classList.remove("hidden");
+    overlay.classList.add("visible");
+  }
+
   function showLevelSelect() {
     state.status = "levelselect";
     overlayTitle.textContent = "HYDRA BELLOWS";
     overlaySubtitle.textContent = "Choose an unlocked level to begin.";
+    overlaySubtitle.classList.remove("hidden");
     rulesSection.classList.add("hidden");
     howToPlaySection.classList.add("hidden");
     levelSelectSection.classList.remove("hidden");
@@ -266,6 +281,8 @@
     if (state.status === "paused") {
       togglePause();
     } else if (state.status === "menu") {
+      showBriefing();
+    } else if (state.status === "briefing") {
       showLevelSelect();
     } else {
       startGame();
@@ -492,24 +509,85 @@
       ctx.translate(sx, sy);
     }
 
-    // Background
-    ctx.fillStyle = "#050811";
+    // Background: deep blue-teal fantasy basin
+    const bgGrad = ctx.createLinearGradient(0, 0, 0, H);
+    bgGrad.addColorStop(0, "#04121f");
+    bgGrad.addColorStop(0.5, "#061d2e");
+    bgGrad.addColorStop(1, "#04101a");
+    ctx.fillStyle = bgGrad;
     ctx.fillRect(0, 0, W, H);
 
-    // Subtle grid
-    ctx.strokeStyle = "rgba(56, 189, 248, 0.05)";
-    ctx.lineWidth = 1;
-    for (let x = 0; x < W; x += 45) {
+    // Braided delta aqueduct & flowing water canals
+    const flow = (performance.now() * 0.04) % 80;
+    const canalPaths = [
+      (yOff) => {
+        ctx.moveTo(0, H * 0.28 + yOff);
+        ctx.bezierCurveTo(W * 0.28, H * 0.14 + yOff, W * 0.55, H * 0.42 + yOff, W, H * 0.26 + yOff);
+      },
+      (yOff) => {
+        ctx.moveTo(0, H * 0.52 + yOff);
+        ctx.bezierCurveTo(W * 0.32, H * 0.68 + yOff, W * 0.68, H * 0.34 + yOff, W, H * 0.56 + yOff);
+      },
+      (yOff) => {
+        ctx.moveTo(0, H * 0.76 + yOff);
+        ctx.bezierCurveTo(W * 0.35, H * 0.62 + yOff, W * 0.7, H * 0.86 + yOff, W, H * 0.74 + yOff);
+      },
+    ];
+
+    for (const drawPath of canalPaths) {
+      // Aqueduct stone rim
       ctx.beginPath();
-      ctx.moveTo(x, 0);
-      ctx.lineTo(x, H);
+      drawPath(0);
+      ctx.strokeStyle = "rgba(15, 45, 68, 0.9)";
+      ctx.lineWidth = 44;
       ctx.stroke();
+
+      // Flowing teal water canal
+      ctx.beginPath();
+      drawPath(0);
+      ctx.strokeStyle = "rgba(13, 148, 136, 0.38)";
+      ctx.lineWidth = 30;
+      ctx.stroke();
+
+      // Animated water current streaks
+      ctx.save();
+      ctx.beginPath();
+      drawPath(0);
+      ctx.strokeStyle = "rgba(45, 212, 191, 0.42)";
+      ctx.lineWidth = 4;
+      ctx.setLineDash([24, 56]);
+      ctx.lineDashOffset = -flow;
+      ctx.stroke();
+      ctx.restore();
     }
-    for (let y = 0; y < H; y += 45) {
+
+    // Aqueduct bridge arches
+    ctx.fillStyle = "rgba(14, 38, 58, 0.75)";
+    ctx.strokeStyle = "rgba(56, 189, 248, 0.22)";
+    ctx.lineWidth = 2;
+    for (let ax = 160; ax < W; ax += 320) {
+      ctx.fillRect(ax - 22, 0, 44, H);
+      ctx.strokeRect(ax - 22, 0, 44, H);
+    }
+
+    // Industrial forge structures (stone/iron platforms with glowing teal-amber cores)
+    const forges = [
+      { x: 110, y: 120, w: 96, h: 68 },
+      { x: W - 206, y: 120, w: 96, h: 68 },
+      { x: 110, y: H - 188, w: 96, h: 68 },
+      { x: W - 206, y: H - 188, w: 96, h: 68 },
+    ];
+    for (const f of forges) {
+      ctx.fillStyle = "#0b2236";
+      ctx.strokeStyle = "rgba(45, 212, 191, 0.45)";
+      ctx.lineWidth = 2;
+      ctx.fillRect(f.x, f.y, f.w, f.h);
+      ctx.strokeRect(f.x, f.y, f.w, f.h);
+
+      ctx.fillStyle = "rgba(34, 211, 238, 0.28)";
       ctx.beginPath();
-      ctx.moveTo(0, y);
-      ctx.lineTo(W, y);
-      ctx.stroke();
+      ctx.arc(f.x + f.w / 2, f.y + f.h / 2, 16, 0, Math.PI * 2);
+      ctx.fill();
     }
 
     // Stars

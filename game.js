@@ -211,13 +211,20 @@
         { x1: W / 2 - 75, y1: H - 120, x2: W / 2 + 75, y2: H - 170, flash: 0 },
       ];
     }
+    if (currentLevel === 4) {
+      return [
+        { x1: W / 2 - 120, y1: 120, x2: W / 2 + 20, y2: 170, flash: 0 },
+        { x1: W / 2 + 40, y1: 230, x2: W / 2 + 160, y2: 180, flash: 0 },
+        { x1: W / 2 - 120, y1: H - 120, x2: W / 2 + 20, y2: H - 170, flash: 0 },
+        { x1: W / 2 + 40, y1: H - 230, x2: W / 2 + 160, y2: H - 180, flash: 0 },
+      ];
+    }
     return [
-      { x1: 230, y1: 110, x2: 295, y2: 175, flash: 0 },
-      { x1: W - 230, y1: 110, x2: W - 295, y2: 175, flash: 0 },
-      { x1: 230, y1: H - 110, x2: 295, y2: H - 175, flash: 0 },
-      { x1: W - 230, y1: H - 110, x2: W - 295, y2: H - 175, flash: 0 },
-      { x1: W / 2 - 65, y1: 155, x2: W / 2 + 65, y2: 155, flash: 0 },
-      { x1: W / 2 - 65, y1: H - 155, x2: W / 2 + 65, y2: H - 155, flash: 0 },
+      { x1: 230, y1: 110, x2: 310, y2: 175, flash: 0 },
+      { x1: W - 230, y1: 110, x2: W - 310, y2: 175, flash: 0 },
+      { x1: 230, y1: H - 110, x2: 310, y2: H - 175, flash: 0 },
+      { x1: W - 230, y1: H - 110, x2: W - 310, y2: H - 175, flash: 0 },
+      { x1: W / 2 - 75, y1: H / 2, x2: W / 2 + 75, y2: H / 2, flash: 0 },
     ];
   }
 
@@ -301,7 +308,9 @@
         ? 140
         : currentLevel === 3
         ? 170
-        : Math.max(40, 70 - (currentLevel - 1) * 5);
+        : currentLevel === 4
+        ? 250
+        : 320;
     state.holdTimer = 0;
     state.warningText = "";
     state.warningTimer = 0;
@@ -321,7 +330,7 @@
             { x: W - 240, y: 110, w: 130, h: 90 },
             { x: W - 240, y: H - 200, w: 130, h: 90 },
           ]
-        : currentLevel === 3
+        : currentLevel === 3 || currentLevel === 4
         ? [
             { x: W - 220, y: 80, w: 115, h: 82 },
             { x: W - 220, y: H / 2 - 41, w: 115, h: 82 },
@@ -591,10 +600,13 @@
       levelEl.textContent = "2/5 Split Current";
     } else if (currentLevel === 3) {
       levelEl.textContent = "3/5 Narrow Locks";
+    } else if (currentLevel === 4) {
+      levelEl.textContent = "4/5 Converging Currents";
     } else {
-      levelEl.textContent = `${currentLevel}/${TOTAL_LEVELS}`;
+      levelEl.textContent = "5/5 Hydra Core";
     }
-    const reqHold = currentLevel === 2 ? 6.0 : currentLevel === 3 ? 7.0 : 5.0;
+    const reqHold =
+      currentLevel === 2 ? 6.0 : currentLevel === 3 ? 7.0 : currentLevel === 4 ? 8.0 : currentLevel === 5 ? 9.0 : 5.0;
     timerEl.textContent = `${Math.max(0, state.levelTimer).toFixed(1)}s`;
     holdEl.textContent = `${state.holdTimer.toFixed(1)}s / ${reqHold.toFixed(1)}s`;
     scoreEl.textContent = Math.floor(state.score);
@@ -639,8 +651,11 @@
         ? 2.8
         : currentLevel === 3
         ? 3.4
-        : 2.4 + (currentLevel - 1) * 0.55;
-    const requiredHold = currentLevel === 2 ? 6.0 : currentLevel === 3 ? 7.0 : 5.0;
+        : currentLevel === 4
+        ? 4.0
+        : 4.6;
+    const requiredHold =
+      currentLevel === 2 ? 6.0 : currentLevel === 3 ? 7.0 : currentLevel === 4 ? 8.0 : currentLevel === 5 ? 9.0 : 5.0;
     let allSafe = true;
     for (const h of state.hearths) {
       h.temp = Math.max(0, Math.min(100, h.temp - coolRate * dt));
@@ -1168,10 +1183,12 @@
         ctx.restore();
       }
 
-      // Mouse-based aiming guide & charge indicator
+      // Mouse-based aiming guide & charge indicator (reduced in Level 4+)
       if (state.status === "playing") {
         const aimAngle = Math.atan2(pointer.y - p.y, pointer.x - p.x);
-        const guideLen = chargeState.active ? 55 + chargeState.power * 75 : 46;
+        const baseLen = currentLevel >= 4 ? 24 : 46;
+        const chargeLen = currentLevel >= 4 ? 25 : 75;
+        const guideLen = chargeState.active ? baseLen + chargeState.power * chargeLen : baseLen;
         const gx = p.x + Math.cos(aimAngle) * guideLen;
         const gy = p.y + Math.sin(aimAngle) * guideLen;
         const canLaunch = p.pressure >= LAUNCH_PRESSURE_COST;

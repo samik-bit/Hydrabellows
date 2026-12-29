@@ -346,7 +346,7 @@
       ...s,
       temp: 35,
       safeMin: 45,
-      safeMax: 80,
+      safeMax: 90,
       overheatTimer: 0,
     }));
     state.enemies = [];
@@ -1056,7 +1056,7 @@
     }
 
     // Circular industrial forge hearths with glow, state colors, and large readable temperature
-    const hearthsToDraw = state.hearths.length ? state.hearths : SOLID_OBJECTS.map((s) => ({ ...s, temp: 35, safeMin: 45, safeMax: 80 }));
+    const hearthsToDraw = state.hearths.length ? state.hearths : SOLID_OBJECTS.map((s) => ({ ...s, temp: 35, safeMin: 45, safeMax: 90 }));
     for (const f of hearthsToDraw) {
       const cx = f.x + f.w / 2;
       const cy = f.y + f.h / 2;

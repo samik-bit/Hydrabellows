@@ -196,6 +196,9 @@
   };
 
   function createBumpers() {
+    if (currentLevel === 1) {
+      return [{ x1: W / 2 - 70, y1: 180, x2: W / 2 + 70, y2: 180, flash: 0 }];
+    }
     return [
       { x1: 230, y1: 110, x2: 295, y2: 175, flash: 0 },
       { x1: W - 230, y1: 110, x2: W - 295, y2: 175, flash: 0 },
@@ -236,6 +239,9 @@
     }
   }
   function createBladders() {
+    if (currentLevel === 1) {
+      return [{ x: 340, y: H / 2, r: 24, cooldown: 0, maxCooldown: 3.5, pulse: 0 }];
+    }
     return [
       { x: 320, y: 180, r: 22, cooldown: 0, maxCooldown: 4.5, pulse: 0 },
       { x: W - 320, y: 180, r: 22, cooldown: 0, maxCooldown: 4.5, pulse: 1.5 },
@@ -269,7 +275,7 @@
     state.combo = 1;
     state.comboTimer = 0;
     state.elapsed = 0;
-    state.levelTimer = Math.max(40, 70 - (currentLevel - 1) * 5);
+    state.levelTimer = currentLevel === 1 ? 90 : Math.max(40, 70 - (currentLevel - 1) * 5);
     state.holdTimer = 0;
     state.warningText = "";
     state.warningTimer = 0;
@@ -281,7 +287,11 @@
     state.launchedOrbs = [];
     state.bladders = createBladders();
     state.bumpers = createBumpers();
-    state.hearths = SOLID_OBJECTS.map((s) => ({
+    const hearthTemplates =
+      currentLevel === 1
+        ? [{ x: W - 260, y: H / 2 - 55, w: 160, h: 110 }]
+        : SOLID_OBJECTS;
+    state.hearths = hearthTemplates.map((s) => ({
       ...s,
       temp: 55,
       safeMin: 45,
@@ -538,7 +548,11 @@
   }
 
   function updateHud() {
-    levelEl.textContent = `${currentLevel}/${TOTAL_LEVELS}`;
+    if (currentLevel === 1) {
+      levelEl.textContent = "1/5 Calm Delta";
+    } else {
+      levelEl.textContent = `${currentLevel}/${TOTAL_LEVELS}`;
+    }
     timerEl.textContent = `${Math.max(0, state.levelTimer).toFixed(1)}s`;
     holdEl.textContent = `${state.holdTimer.toFixed(1)}s`;
     scoreEl.textContent = Math.floor(state.score);
@@ -578,7 +592,7 @@
     }
 
     // Forge hearth cooling, overheat duration check & 5-second safe-temperature hold
-    const coolRate = 2.4 + (currentLevel - 1) * 0.55;
+    const coolRate = currentLevel === 1 ? 1.2 : 2.4 + (currentLevel - 1) * 0.55;
     let allSafe = true;
     for (const h of state.hearths) {
       h.temp = Math.max(0, Math.min(100, h.temp - coolRate * dt));
@@ -648,7 +662,7 @@
     p.x = Math.max(p.r, Math.min(W - p.r, p.x + p.vx * dt));
     p.y = Math.max(p.r, Math.min(H - p.r, p.y + p.vy * dt));
 
-    for (const solid of SOLID_OBJECTS) {
+    for (const solid of state.hearths) {
       resolveCircleRect(p, solid);
     }
     p.x = Math.max(p.r, Math.min(W - p.r, p.x));
@@ -787,11 +801,13 @@
       state.spawnOrbTimer = 1.6;
     }
 
-    state.spawnEnemyTimer -= dt;
-    if (state.spawnEnemyTimer <= 0) {
-      spawnEnemy();
-      const interval = Math.max(0.28, 1.05 - state.elapsed * 0.012);
-      state.spawnEnemyTimer = interval;
+    if (currentLevel > 1) {
+      state.spawnEnemyTimer -= dt;
+      if (state.spawnEnemyTimer <= 0) {
+        spawnEnemy();
+        const interval = Math.max(0.28, 1.05 - state.elapsed * 0.012);
+        state.spawnEnemyTimer = interval;
+      }
     }
 
     // Angled Bumpers

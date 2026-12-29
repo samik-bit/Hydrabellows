@@ -4,9 +4,10 @@
   const canvas = document.getElementById("gameCanvas");
   const ctx = canvas.getContext("2d");
 
+  const levelEl = document.getElementById("levelValue");
+  const timerEl = document.getElementById("timerValue");
+  const holdEl = document.getElementById("holdValue");
   const scoreEl = document.getElementById("scoreValue");
-  const comboEl = document.getElementById("comboValue");
-  const bestEl = document.getElementById("bestValue");
   const shieldBarEl = document.getElementById("shieldBar");
   const pressureBarEl = document.getElementById("pressureBar");
   const muteBtn = document.getElementById("muteBtn");
@@ -32,7 +33,6 @@
   let currentLevel = 1;
 
   let bestScore = Number(localStorage.getItem(BEST_KEY) || 0);
-  bestEl.textContent = bestScore;
 
   // Lightweight Web Audio synthesizer (no external audio files needed)
   let audioCtx = null;
@@ -166,11 +166,13 @@
 
   // Game state
   const state = {
-    status: "menu", // menu | playing | paused | gameover
+    status: "menu", // menu | briefing | levelselect | playing | paused | gameover | levelcomplete
     score: 0,
     combo: 1,
     comboTimer: 0,
     elapsed: 0,
+    levelTimer: 60,
+    holdTimer: 0,
     shake: 0,
     spawnOrbTimer: 0,
     spawnEnemyTimer: 0,
@@ -186,6 +188,7 @@
     launchedOrbs: [],
     bladders: [],
     bumpers: [],
+    hearths: [],
     enemies: [],
     particles: [],
   };
@@ -264,6 +267,8 @@
     state.combo = 1;
     state.comboTimer = 0;
     state.elapsed = 0;
+    state.levelTimer = Math.max(40, 70 - (currentLevel - 1) * 5);
+    state.holdTimer = 0;
     state.shake = 0;
     state.spawnOrbTimer = 0.2;
     state.spawnEnemyTimer = 0.8;
@@ -272,6 +277,12 @@
     state.launchedOrbs = [];
     state.bladders = createBladders();
     state.bumpers = createBumpers();
+    state.hearths = SOLID_OBJECTS.map((s) => ({
+      ...s,
+      temp: 55,
+      safeMin: 45,
+      safeMax: 80,
+    }));
     state.enemies = [];
     state.particles = [];
     chargeState.active = false;
@@ -332,15 +343,38 @@
     }
   }
 
-  function gameOver() {
+  function levelComplete() {
+    state.status = "levelcomplete";
+    unlockNextLevel();
+    overlayTitle.textContent = `LEVEL ${currentLevel} COMPLETE`;
+    overlaySubtitle.textContent =
+      currentLevel < TOTAL_LEVELS
+        ? "All forge hearths stabilized! Next level unlocked."
+        : "You mastered all 5 levels of Hydra Bellows!";
+    rulesSection.classList.add("hidden");
+    howToPlaySection.classList.add("hidden");
+    levelSelectSection.classList.add("hidden");
+    finalStatsEl.textContent = `Score: ${Math.floor(state.score)}  •  Time Left: ${state.levelTimer.toFixed(1)}s`;
+    finalStatsEl.classList.remove("hidden");
+    if (currentLevel < TOTAL_LEVELS) {
+      startBtn.textContent = `NEXT: LEVEL ${currentLevel + 1}`;
+      startBtn.classList.remove("hidden");
+    } else {
+      startBtn.classList.add("hidden");
+    }
+    backToMenuBtn.classList.remove("hidden");
+    overlay.classList.add("visible");
+    playTone(523, 0.14, "triangle", 0.08, 784);
+  }
+
+  function gameOver(reason = "The silted floodgate locks overwhelmed your ship.") {
     state.status = "gameover";
     if (state.score > bestScore) {
       bestScore = Math.floor(state.score);
       localStorage.setItem(BEST_KEY, String(bestScore));
-      bestEl.textContent = bestScore;
     }
     overlayTitle.textContent = `LEVEL ${currentLevel} FAILED`;
-    overlaySubtitle.textContent = "The void overwhelmed your ship. Retry this level!";
+    overlaySubtitle.textContent = reason;
     rulesSection.classList.add("hidden");
     howToPlaySection.classList.add("hidden");
     levelSelectSection.classList.add("hidden");
@@ -425,6 +459,9 @@
       showBriefing();
     } else if (state.status === "briefing") {
       showLevelSelect();
+    } else if (state.status === "levelcomplete" && currentLevel < TOTAL_LEVELS) {
+      currentLevel += 1;
+      startGame();
     } else {
       startGame();
     }
@@ -496,8 +533,10 @@
   }
 
   function updateHud() {
+    levelEl.textContent = `${currentLevel}/${TOTAL_LEVELS}`;
+    timerEl.textContent = `${Math.max(0, state.levelTimer).toFixed(1)}s`;
+    holdEl.textContent = `${state.holdTimer.toFixed(1)}s`;
     scoreEl.textContent = Math.floor(state.score);
-    comboEl.textContent = `x${state.combo}`;
     if (state.player) {
       const shieldPct = Math.max(0, (state.player.shield / state.player.maxShield) * 100);
       shieldBarEl.style.width = `${shieldPct}%`;
@@ -521,6 +560,35 @@
 
     const p = state.player;
     state.elapsed += dt;
+    state.levelTimer -= dt;
+    if (state.levelTimer <= 0) {
+      state.levelTimer = 0;
+      updateHud();
+      gameOver("Time ran out before all forge hearths stabilized.");
+      return;
+    }
+
+    // Forge hearth cooling & 5-second safe-temperature hold check
+    const coolRate = 2.4 + (currentLevel - 1) * 0.55;
+    let allSafe = true;
+    for (const h of state.hearths) {
+      h.temp = Math.max(0, Math.min(100, h.temp - coolRate * dt));
+      if (h.temp < h.safeMin || h.temp > h.safeMax) {
+        allSafe = false;
+      }
+    }
+    if (allSafe) {
+      state.holdTimer += dt;
+      if (state.holdTimer >= 5.0) {
+        state.holdTimer = 5.0;
+        updateHud();
+        levelComplete();
+        return;
+      }
+    } else {
+      state.holdTimer = 0;
+    }
+
     state.score += dt * 10;
     if (state.shake > 0) state.shake = Math.max(0, state.shake - dt * 28);
 
@@ -643,22 +711,25 @@
         reflectOrbOffBumper(lo, bmp);
       }
 
-      // Solid forge structure collisions, rebounds & energy transfer
-      for (const s of SOLID_OBJECTS) {
-        const cx = Math.max(s.x, Math.min(lo.x, s.x + s.w));
-        const cy = Math.max(s.y, Math.min(lo.y, s.y + s.h));
+      // Solid forge hearth collisions, rebounds & bellows energy transfer
+      for (const h of state.hearths) {
+        const cx = Math.max(h.x, Math.min(lo.x, h.x + h.w));
+        const cy = Math.max(h.y, Math.min(lo.y, h.y + h.h));
         const dx = lo.x - cx;
         const dy = lo.y - cy;
         if (dx * dx + dy * dy < lo.r * lo.r) {
           if (Math.abs(dx) > Math.abs(dy)) {
             lo.vx = -lo.vx * 0.92;
-            lo.x = dx >= 0 ? s.x + s.w + lo.r : s.x - lo.r;
+            lo.x = dx >= 0 ? h.x + h.w + lo.r : h.x - lo.r;
           } else {
             lo.vy = -lo.vy * 0.92;
-            lo.y = dy >= 0 ? s.y + s.h + lo.r : s.y - lo.r;
+            lo.y = dy >= 0 ? h.y + h.h + lo.r : h.y - lo.r;
           }
           if (lo.bounced) {
+            h.temp = Math.min(100, h.temp + 22);
             state.score += 50 * state.combo;
+          } else {
+            h.temp = Math.min(100, h.temp + 3);
           }
           emitParticles(cx, cy, lo.bounced ? "#38bdf8" : "#2dd4bf", 8, 110);
           playTone(460, 0.06, "triangle", 0.04, 320);
@@ -876,18 +947,29 @@
       ctx.strokeRect(ax - 22, 0, 44, H);
     }
 
-    // Industrial forge structures (stone/iron platforms with glowing teal-amber cores)
-    for (const f of SOLID_OBJECTS) {
+    // Industrial forge hearths with temperature gauges
+    const hearthsToDraw = state.hearths.length ? state.hearths : SOLID_OBJECTS.map((s) => ({ ...s, temp: 55, safeMin: 45, safeMax: 80 }));
+    for (const f of hearthsToDraw) {
+      const inSafe = f.temp >= f.safeMin && f.temp <= f.safeMax;
+      const overheated = f.temp > f.safeMax;
+      const borderCol = overheated ? "#f43f5e" : inSafe ? "#2dd4bf" : "#38bdf8";
+
       ctx.fillStyle = "#0b2236";
-      ctx.strokeStyle = "rgba(45, 212, 191, 0.45)";
-      ctx.lineWidth = 2;
+      ctx.strokeStyle = borderCol;
+      ctx.lineWidth = 2.5;
       ctx.fillRect(f.x, f.y, f.w, f.h);
       ctx.strokeRect(f.x, f.y, f.w, f.h);
 
-      ctx.fillStyle = "rgba(34, 211, 238, 0.28)";
+      ctx.fillStyle = overheated ? "rgba(244, 63, 94, 0.35)" : "rgba(34, 211, 238, 0.28)";
       ctx.beginPath();
       ctx.arc(f.x + f.w / 2, f.y + f.h / 2, 16, 0, Math.PI * 2);
       ctx.fill();
+
+      // Temperature bar above each forge hearth
+      ctx.fillStyle = "rgba(2, 6, 23, 0.8)";
+      ctx.fillRect(f.x + 8, f.y + f.h - 12, f.w - 16, 6);
+      ctx.fillStyle = borderCol;
+      ctx.fillRect(f.x + 8, f.y + f.h - 12, ((f.w - 16) * f.temp) / 100, 6);
     }
 
     // Stars

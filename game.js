@@ -722,11 +722,16 @@
 
     const hasActiveBubble = state.launchedOrbs.length > 0;
     if (hasActiveBubble) {
-      // After the bubble is released, WASD / Arrow keys steer the bubble itself
+      // After the bubble is released, WASD / Arrow keys smoothly steer the bubble
       const orb = state.launchedOrbs[0];
-      const steerAccel = 420;
+      const steerAccel = 780;
       orb.vx += mx * steerAccel * dt;
       orb.vy += my * steerAccel * dt;
+      const spd = Math.hypot(orb.vx, orb.vy);
+      if (spd > 520) {
+        orb.vx = (orb.vx / spd) * 520;
+        orb.vy = (orb.vy / spd) * 520;
+      }
       p.vx *= 0.85;
       p.vy *= 0.85;
     } else {
@@ -1016,9 +1021,27 @@
       ctx.translate(sx, sy);
     }
 
-    // Clean, neat blue-teal background without distracting water/arch clutter
-    ctx.fillStyle = "#05111d";
+    // Deep dark navy background with subtle teal delta canal bands (never obscures gameplay)
+    ctx.fillStyle = "#040d1a";
     ctx.fillRect(0, 0, W, H);
+
+    const flow = (performance.now() * 0.03) % 90;
+    ctx.save();
+    ctx.fillStyle = "rgba(13, 148, 136, 0.12)";
+    ctx.fillRect(0, H * 0.22, W, 44);
+    ctx.fillRect(0, H * 0.72, W, 44);
+
+    ctx.strokeStyle = "rgba(45, 212, 191, 0.22)";
+    ctx.lineWidth = 2;
+    ctx.setLineDash([28, 62]);
+    ctx.lineDashOffset = -flow;
+    ctx.beginPath();
+    ctx.moveTo(0, H * 0.22 + 22);
+    ctx.lineTo(W, H * 0.22 + 22);
+    ctx.moveTo(0, H * 0.72 + 22);
+    ctx.lineTo(W, H * 0.72 + 22);
+    ctx.stroke();
+    ctx.restore();
 
     // Split canal lanes divider for Level 2
     if (currentLevel === 2) {
@@ -1033,39 +1056,55 @@
       ctx.restore();
     }
 
-    // Industrial forge hearths with individual temperature meters, values & state colors
-    const hearthsToDraw = state.hearths.length ? state.hearths : SOLID_OBJECTS.map((s) => ({ ...s, temp: 55, safeMin: 45, safeMax: 80 }));
+    // Circular industrial forge hearths with glow, state colors, and large readable temperature
+    const hearthsToDraw = state.hearths.length ? state.hearths : SOLID_OBJECTS.map((s) => ({ ...s, temp: 35, safeMin: 45, safeMax: 80 }));
     for (const f of hearthsToDraw) {
+      const cx = f.x + f.w / 2;
+      const cy = f.y + f.h / 2;
+      const r = Math.min(f.w, f.h) / 2;
       const inSafe = f.temp >= f.safeMin && f.temp <= f.safeMax;
       const overheated = f.temp > f.safeMax;
       const stateCol = overheated ? "#f43f5e" : inSafe ? "#fb923c" : "#38bdf8";
 
+      ctx.save();
+      ctx.shadowBlur = 24;
+      ctx.shadowColor = stateCol;
+
+      // Stone/iron outer ring
       ctx.fillStyle = "#0b2236";
       ctx.strokeStyle = stateCol;
-      ctx.lineWidth = 2.5;
-      ctx.fillRect(f.x, f.y, f.w, f.h);
-      ctx.strokeRect(f.x, f.y, f.w, f.h);
+      ctx.lineWidth = 4;
+      ctx.beginPath();
+      ctx.arc(cx, cy, r, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
 
+      // Inner glowing forge core
       ctx.fillStyle = overheated
         ? "rgba(244, 63, 94, 0.35)"
         : inSafe
-        ? "rgba(251, 146, 60, 0.32)"
-        : "rgba(56, 189, 248, 0.25)";
+        ? "rgba(251, 146, 60, 0.35)"
+        : "rgba(56, 189, 248, 0.28)";
       ctx.beginPath();
-      ctx.arc(f.x + f.w / 2, f.y + f.h / 2 - 4, 14, 0, Math.PI * 2);
+      ctx.arc(cx, cy, r * 0.68, 0, Math.PI * 2);
       ctx.fill();
+      ctx.restore();
 
-      // Temperature value & required range label
+      // Large, clearly visible temperature value & range
       ctx.fillStyle = "#f8fafc";
-      ctx.font = "bold 11px system-ui, sans-serif";
+      ctx.font = "bold 17px system-ui, sans-serif";
       ctx.textAlign = "center";
-      ctx.fillText(`${Math.round(f.temp)}° (${f.safeMin}-${f.safeMax}°)`, f.x + f.w / 2, f.y + 14);
+      ctx.fillText(`${Math.round(f.temp)}°`, cx, cy + 2);
+      ctx.fillStyle = "#cbd5e1";
+      ctx.font = "bold 11px system-ui, sans-serif";
+      ctx.fillText(`${f.safeMin}-${f.safeMax}°`, cx, cy + 17);
 
-      // Individual temperature meter
-      ctx.fillStyle = "rgba(2, 6, 23, 0.85)";
-      ctx.fillRect(f.x + 8, f.y + f.h - 12, f.w - 16, 6);
+      // Clear temperature bar below each circular hearth
+      const barW = Math.max(76, r * 1.6);
+      ctx.fillStyle = "rgba(2, 6, 23, 0.9)";
+      ctx.fillRect(cx - barW / 2, cy + r + 6, barW, 8);
       ctx.fillStyle = stateCol;
-      ctx.fillRect(f.x + 8, f.y + f.h - 12, ((f.w - 16) * f.temp) / 100, 6);
+      ctx.fillRect(cx - barW / 2, cy + r + 6, (barW * f.temp) / 100, 8);
     }
 
     // Stars

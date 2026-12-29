@@ -139,7 +139,7 @@
       vx: Math.cos(angle) * speed,
       vy: Math.sin(angle) * speed,
       r: 9,
-      life: 8.0,
+      life: 4.0,
     });
     emitParticles(p.x, p.y, "#2dd4bf", 10, 140);
     playTone(540, 0.12, "sine", 0.08, 860);
@@ -872,7 +872,8 @@
         }
       }
 
-      if (lo.life <= 0 || Math.hypot(lo.vx, lo.vy) < 25) {
+      if (lo.life <= 0) {
+        emitParticles(lo.x, lo.y, "#5eead4", 8, 90);
         state.launchedOrbs.splice(i, 1);
       }
     }

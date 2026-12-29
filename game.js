@@ -132,7 +132,7 @@
     }
     p.pressure = Math.max(0, p.pressure - LAUNCH_PRESSURE_COST);
     const angle = Math.atan2(pointer.y - p.y, pointer.x - p.x);
-    const speed = 380 + chargeState.power * 260;
+    const speed = 210 + chargeState.power * 70;
     state.launchedOrbs.push({
       x: p.x + Math.cos(angle) * (p.r + 10),
       y: p.y + Math.sin(angle) * (p.r + 10),
@@ -722,15 +722,13 @@
 
     const hasActiveBubble = state.launchedOrbs.length > 0;
     if (hasActiveBubble) {
-      // After the bubble is released, WASD / Arrow keys smoothly steer the bubble
+      // After the bubble is released, WASD / Arrow keys smoothly steer it in the pressed direction
       const orb = state.launchedOrbs[0];
-      const steerAccel = 780;
-      orb.vx += mx * steerAccel * dt;
-      orb.vy += my * steerAccel * dt;
-      const spd = Math.hypot(orb.vx, orb.vy);
-      if (spd > 520) {
-        orb.vx = (orb.vx / spd) * 520;
-        orb.vy = (orb.vy / spd) * 520;
+      if (mx !== 0 || my !== 0) {
+        const bubbleSpeed = 240;
+        const steerLerp = Math.min(1, dt * 10);
+        orb.vx += (mx * bubbleSpeed - orb.vx) * steerLerp;
+        orb.vy += (my * bubbleSpeed - orb.vy) * steerLerp;
       }
       p.vx *= 0.85;
       p.vy *= 0.85;

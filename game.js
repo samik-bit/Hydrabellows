@@ -8,7 +8,6 @@
   const timerEl = document.getElementById("timerValue");
   const holdEl = document.getElementById("holdValue");
   const scoreEl = document.getElementById("scoreValue");
-  const shieldBarEl = document.getElementById("shieldBar");
   const pressureBarEl = document.getElementById("pressureBar");
   const muteBtn = document.getElementById("muteBtn");
 
@@ -134,8 +133,8 @@
       y: p.y + Math.sin(angle) * (p.r + 10),
       vx: Math.cos(angle) * speed,
       vy: Math.sin(angle) * speed,
-      r: 8,
-      life: 3.5,
+      r: 9,
+      life: 8.0,
     });
     emitParticles(p.x, p.y, "#2dd4bf", 10, 140);
     playTone(540, 0.12, "sine", 0.08, 860);
@@ -197,12 +196,19 @@
 
   function createBumpers() {
     if (currentLevel === 1) {
-      return [{ x1: W / 2 - 70, y1: 180, x2: W / 2 + 70, y2: 180, flash: 0 }];
+      return [{ x1: W / 2 - 90, y1: 175, x2: W / 2 + 90, y2: 175, flash: 0 }];
     }
     if (currentLevel === 2) {
       return [
-        { x1: W / 2 - 60, y1: 150, x2: W / 2 + 60, y2: 210, flash: 0 },
-        { x1: W / 2 - 60, y1: H - 150, x2: W / 2 + 60, y2: H - 210, flash: 0 },
+        { x1: W / 2 - 80, y1: 145, x2: W / 2 + 80, y2: 215, flash: 0 },
+        { x1: W / 2 - 80, y1: H - 145, x2: W / 2 + 80, y2: H - 215, flash: 0 },
+      ];
+    }
+    if (currentLevel === 3) {
+      return [
+        { x1: W / 2 - 75, y1: 120, x2: W / 2 + 75, y2: 170, flash: 0 },
+        { x1: W / 2 - 75, y1: H / 2, x2: W / 2 + 75, y2: H / 2 - 40, flash: 0 },
+        { x1: W / 2 - 75, y1: H - 120, x2: W / 2 + 75, y2: H - 170, flash: 0 },
       ];
     }
     return [
@@ -246,23 +252,24 @@
   }
   function createBladders() {
     if (currentLevel === 1) {
-      return [{ x: 340, y: H / 2, r: 30, cooldown: 0, maxCooldown: 3.5, pulse: 0 }];
+      return [{ x: 340, y: H / 2, r: 36, cooldown: 0, maxCooldown: 3.5, pulse: 0 }];
     }
     if (currentLevel === 2) {
       return [
-        { x: 280, y: 190, r: 28, cooldown: 0, maxCooldown: 4.0, pulse: 0 },
-        { x: 280, y: H - 190, r: 28, cooldown: 0, maxCooldown: 4.0, pulse: 2.0 },
+        { x: 280, y: 190, r: 34, cooldown: 0, maxCooldown: 4.0, pulse: 0 },
+        { x: 280, y: H - 190, r: 34, cooldown: 0, maxCooldown: 4.0, pulse: 2.0 },
       ];
     }
     return [
-      { x: 320, y: 180, r: 28, cooldown: 0, maxCooldown: 4.5, pulse: 0 },
-      { x: W - 320, y: 180, r: 28, cooldown: 0, maxCooldown: 4.5, pulse: 1.5 },
-      { x: 320, y: H - 180, r: 28, cooldown: 0, maxCooldown: 4.5, pulse: 3.0 },
-      { x: W - 320, y: H - 180, r: 28, cooldown: 0, maxCooldown: 4.5, pulse: 4.5 },
+      { x: 320, y: 180, r: 34, cooldown: 0, maxCooldown: 4.5, pulse: 0 },
+      { x: W - 320, y: 180, r: 34, cooldown: 0, maxCooldown: 4.5, pulse: 1.5 },
+      { x: 320, y: H - 180, r: 34, cooldown: 0, maxCooldown: 4.5, pulse: 3.0 },
+      { x: W - 320, y: H - 180, r: 34, cooldown: 0, maxCooldown: 4.5, pulse: 4.5 },
     ];
   }
 
   function createPlayer() {
+    const maxP = currentLevel === 3 ? 75 : 100;
     return {
       x: W / 2,
       y: H / 2,
@@ -272,8 +279,8 @@
       speed: 320,
       shield: 100,
       maxShield: 100,
-      pressure: 100,
-      maxPressure: 100,
+      pressure: maxP,
+      maxPressure: maxP,
       invuln: 0,
       dashTimer: 0,
       dashCooldown: 0,
@@ -288,7 +295,13 @@
     state.comboTimer = 0;
     state.elapsed = 0;
     state.levelTimer =
-      currentLevel === 1 ? 90 : currentLevel === 2 ? 140 : Math.max(40, 70 - (currentLevel - 1) * 5);
+      currentLevel === 1
+        ? 90
+        : currentLevel === 2
+        ? 140
+        : currentLevel === 3
+        ? 170
+        : Math.max(40, 70 - (currentLevel - 1) * 5);
     state.holdTimer = 0;
     state.warningText = "";
     state.warningTimer = 0;
@@ -302,11 +315,17 @@
     state.bumpers = createBumpers();
     const hearthTemplates =
       currentLevel === 1
-        ? [{ x: W - 260, y: H / 2 - 55, w: 160, h: 110 }]
+        ? [{ x: W - 280, y: H / 2 - 60, w: 180, h: 120 }]
         : currentLevel === 2
         ? [
-            { x: W - 220, y: 120, w: 110, h: 80 },
-            { x: W - 220, y: H - 200, w: 110, h: 80 },
+            { x: W - 240, y: 110, w: 130, h: 90 },
+            { x: W - 240, y: H - 200, w: 130, h: 90 },
+          ]
+        : currentLevel === 3
+        ? [
+            { x: W - 220, y: 80, w: 115, h: 82 },
+            { x: W - 220, y: H / 2 - 41, w: 115, h: 82 },
+            { x: W - 220, y: H - 162, w: 115, h: 82 },
           ]
         : SOLID_OBJECTS;
     state.hearths = hearthTemplates.map((s) => ({
@@ -570,15 +589,16 @@
       levelEl.textContent = "1/5 Calm Delta";
     } else if (currentLevel === 2) {
       levelEl.textContent = "2/5 Split Current";
+    } else if (currentLevel === 3) {
+      levelEl.textContent = "3/5 Narrow Locks";
     } else {
       levelEl.textContent = `${currentLevel}/${TOTAL_LEVELS}`;
     }
+    const reqHold = currentLevel === 2 ? 6.0 : currentLevel === 3 ? 7.0 : 5.0;
     timerEl.textContent = `${Math.max(0, state.levelTimer).toFixed(1)}s`;
-    holdEl.textContent = `${state.holdTimer.toFixed(1)}s`;
+    holdEl.textContent = `${state.holdTimer.toFixed(1)}s / ${reqHold.toFixed(1)}s`;
     scoreEl.textContent = Math.floor(state.score);
     if (state.player) {
-      const shieldPct = Math.max(0, (state.player.shield / state.player.maxShield) * 100);
-      shieldBarEl.style.width = `${shieldPct}%`;
       const pressurePct = Math.max(0, (state.player.pressure / state.player.maxPressure) * 100);
       pressureBarEl.style.width = `${pressurePct}%`;
       pressureBarEl.style.opacity = state.player.pressure < LAUNCH_PRESSURE_COST ? "0.45" : "1";
@@ -612,8 +632,15 @@
     }
 
     // Forge hearth cooling, overheat duration check & safe-temperature hold
-    const coolRate = currentLevel === 1 ? 2.2 : currentLevel === 2 ? 2.8 : 2.4 + (currentLevel - 1) * 0.55;
-    const requiredHold = currentLevel === 2 ? 6.0 : 5.0;
+    const coolRate =
+      currentLevel === 1
+        ? 2.2
+        : currentLevel === 2
+        ? 2.8
+        : currentLevel === 3
+        ? 3.4
+        : 2.4 + (currentLevel - 1) * 0.55;
+    const requiredHold = currentLevel === 2 ? 6.0 : currentLevel === 3 ? 7.0 : 5.0;
     let allSafe = true;
     for (const h of state.hearths) {
       h.temp = Math.max(0, Math.min(100, h.temp - coolRate * dt));
@@ -713,7 +740,7 @@
       ctx.shadowBlur = bmp.flash > 0 ? 22 : 10;
       ctx.shadowColor = "#38bdf8";
       ctx.strokeStyle = bmp.flash > 0 ? "#e0f2fe" : "#38bdf8";
-      ctx.lineWidth = 10;
+      ctx.lineWidth = 14;
       ctx.beginPath();
       ctx.moveTo(bmp.x1, bmp.y1);
       ctx.lineTo(bmp.x2, bmp.y2);
@@ -743,8 +770,8 @@
       lo.y += lo.vy * dt;
       lo.life -= dt;
 
-      // Subtle air drag for consistent physics
-      const drag = Math.pow(0.985, dt * 60);
+      // Subtle air drag for consistent physics (orbs travel far enough to reach hearths)
+      const drag = Math.pow(0.996, dt * 60);
       lo.vx *= drag;
       lo.vy *= drag;
 
@@ -822,15 +849,8 @@
       state.spawnOrbTimer = 1.6;
     }
 
-    if (currentLevel > 1) {
-      const maxEnemies = currentLevel === 2 ? 1 : 99;
-      state.spawnEnemyTimer -= dt;
-      if (state.spawnEnemyTimer <= 0 && state.enemies.length < maxEnemies) {
-        spawnEnemy();
-        const interval = Math.max(0.28, 1.05 - state.elapsed * 0.012);
-        state.spawnEnemyTimer = interval;
-      }
-    }
+    // Red floating middle hazards removed; Level 3+ uses narrower canal pathways
+    state.enemies = [];
 
     // Angled Bumpers
     for (const bmp of state.bumpers) {
@@ -839,7 +859,7 @@
       ctx.shadowBlur = bmp.flash > 0 ? 22 : 10;
       ctx.shadowColor = "#38bdf8";
       ctx.strokeStyle = bmp.flash > 0 ? "#e0f2fe" : "#38bdf8";
-      ctx.lineWidth = 10;
+      ctx.lineWidth = 14;
       ctx.beginPath();
       ctx.moveTo(bmp.x1, bmp.y1);
       ctx.lineTo(bmp.x2, bmp.y2);
@@ -1031,7 +1051,7 @@
       ctx.shadowBlur = bmp.flash > 0 ? 22 : 10;
       ctx.shadowColor = "#38bdf8";
       ctx.strokeStyle = bmp.flash > 0 ? "#e0f2fe" : "#38bdf8";
-      ctx.lineWidth = 10;
+      ctx.lineWidth = 14;
       ctx.beginPath();
       ctx.moveTo(bmp.x1, bmp.y1);
       ctx.lineTo(bmp.x2, bmp.y2);

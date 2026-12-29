@@ -8,7 +8,7 @@
   const comboEl = document.getElementById("comboValue");
   const bestEl = document.getElementById("bestValue");
   const shieldBarEl = document.getElementById("shieldBar");
-  const dashBarEl = document.getElementById("dashBar");
+  const pressureBarEl = document.getElementById("pressureBar");
   const muteBtn = document.getElementById("muteBtn");
 
   const overlay = document.getElementById("overlay");
@@ -93,13 +93,19 @@
     if (code === "Escape" && (state.status === "playing" || state.status === "paused" || state.status === "gameover")) {
       showLevelSelect();
     }
-    if ((code === "Space" || code === "ShiftLeft" || code === "ShiftRight") && state.status === "playing") {
-      triggerDash();
+    if (code === "Space" && state.status === "playing" && !chargeState.active) {
+      chargeState.active = true;
+      chargeState.power = 0.25;
     }
   });
 
   window.addEventListener("keyup", (e) => {
     keys.delete(e.code);
+    if (e.code === "Space" && state.status === "playing" && chargeState.active) {
+      launchEnergyOrb();
+      chargeState.active = false;
+      chargeState.power = 0;
+    }
   });
 
   function updatePointerPos(clientX, clientY) {
@@ -108,19 +114,54 @@
     pointer.y = ((clientY - rect.top) / rect.height) * H;
   }
 
+  const chargeState = { active: false, power: 0 };
+  const LAUNCH_PRESSURE_COST = 25;
+
+  function launchEnergyOrb() {
+    const p = state.player;
+    if (!p) return;
+    if (p.pressure < LAUNCH_PRESSURE_COST) {
+      // Insufficient pressure: prevent launch and give feedback
+      emitParticles(p.x, p.y, "#f43f5e", 8, 90);
+      playTone(140, 0.12, "square", 0.06, 95);
+      return;
+    }
+    p.pressure = Math.max(0, p.pressure - LAUNCH_PRESSURE_COST);
+    const angle = Math.atan2(pointer.y - p.y, pointer.x - p.x);
+    const speed = 380 + chargeState.power * 260;
+    state.launchedOrbs.push({
+      x: p.x + Math.cos(angle) * (p.r + 10),
+      y: p.y + Math.sin(angle) * (p.r + 10),
+      vx: Math.cos(angle) * speed,
+      vy: Math.sin(angle) * speed,
+      r: 8,
+      life: 3.5,
+    });
+    emitParticles(p.x, p.y, "#2dd4bf", 10, 140);
+    playTone(540, 0.12, "sine", 0.08, 860);
+    updateHud();
+  }
+
   canvas.addEventListener("pointerdown", (e) => {
     pointer.active = true;
     updatePointerPos(e.clientX, e.clientY);
-  });
-
-  window.addEventListener("pointermove", (e) => {
-    if (pointer.active) {
-      updatePointerPos(e.clientX, e.clientY);
+    if (e.button === 0 && state.status === "playing") {
+      chargeState.active = true;
+      chargeState.power = 0.25;
     }
   });
 
-  window.addEventListener("pointerup", () => {
+  window.addEventListener("pointermove", (e) => {
+    updatePointerPos(e.clientX, e.clientY);
+  });
+
+  window.addEventListener("pointerup", (e) => {
     pointer.active = false;
+    if (e.button === 0 && state.status === "playing" && chargeState.active) {
+      launchEnergyOrb();
+      chargeState.active = false;
+      chargeState.power = 0;
+    }
   });
 
   // Game state
@@ -142,9 +183,20 @@
     })),
     player: null,
     orbs: [],
+    launchedOrbs: [],
+    bladders: [],
     enemies: [],
     particles: [],
   };
+
+  function createBladders() {
+    return [
+      { x: 320, y: 180, r: 22, cooldown: 0, maxCooldown: 4.5, pulse: 0 },
+      { x: W - 320, y: 180, r: 22, cooldown: 0, maxCooldown: 4.5, pulse: 1.5 },
+      { x: 320, y: H - 180, r: 22, cooldown: 0, maxCooldown: 4.5, pulse: 3.0 },
+      { x: W - 320, y: H - 180, r: 22, cooldown: 0, maxCooldown: 4.5, pulse: 4.5 },
+    ];
+  }
 
   function createPlayer() {
     return {
@@ -156,6 +208,8 @@
       speed: 320,
       shield: 100,
       maxShield: 100,
+      pressure: 100,
+      maxPressure: 100,
       invuln: 0,
       dashTimer: 0,
       dashCooldown: 0,
@@ -174,8 +228,12 @@
     state.spawnEnemyTimer = 0.8;
     state.player = createPlayer();
     state.orbs = [];
+    state.launchedOrbs = [];
+    state.bladders = createBladders();
     state.enemies = [];
     state.particles = [];
+    chargeState.active = false;
+    chargeState.power = 0;
     spawnOrb();
     spawnOrb();
     updateHud();
@@ -401,11 +459,9 @@
     if (state.player) {
       const shieldPct = Math.max(0, (state.player.shield / state.player.maxShield) * 100);
       shieldBarEl.style.width = `${shieldPct}%`;
-      const dashReadyPct = Math.max(
-        0,
-        Math.min(100, (1 - state.player.dashCooldown / state.player.dashMaxCooldown) * 100)
-      );
-      dashBarEl.style.width = `${dashReadyPct}%`;
+      const pressurePct = Math.max(0, (state.player.pressure / state.player.maxPressure) * 100);
+      pressureBarEl.style.width = `${pressurePct}%`;
+      pressureBarEl.style.opacity = state.player.pressure < LAUNCH_PRESSURE_COST ? "0.45" : "1";
     }
   }
 
@@ -477,6 +533,36 @@
     if (p.trail.length > 12) p.trail.shift();
     for (const t of p.trail) t.alpha *= 0.86;
 
+    if (chargeState.active) {
+      chargeState.power = Math.min(1, chargeState.power + dt * 1.1);
+    }
+
+    // Air Bladders: recharge pressure when player touches an inflated bladder
+    for (const b of state.bladders) {
+      b.pulse += dt * 3;
+      if (b.cooldown > 0) {
+        b.cooldown = Math.max(0, b.cooldown - dt);
+      } else if (Math.hypot(p.x - b.x, p.y - b.y) < p.r + b.r) {
+        if (p.pressure < p.maxPressure) {
+          p.pressure = Math.min(p.maxPressure, p.pressure + 45);
+          b.cooldown = b.maxCooldown;
+          emitParticles(b.x, b.y, "#2dd4bf", 14, 150);
+          playTone(390, 0.14, "triangle", 0.08, 620);
+        }
+      }
+    }
+
+    // Launched Energy Orbs
+    for (let i = state.launchedOrbs.length - 1; i >= 0; i--) {
+      const lo = state.launchedOrbs[i];
+      lo.x += lo.vx * dt;
+      lo.y += lo.vy * dt;
+      lo.life -= dt;
+      if (lo.x < lo.r || lo.x > W - lo.r) lo.vx *= -1;
+      if (lo.y < lo.r || lo.y > H - lo.r) lo.vy *= -1;
+      if (lo.life <= 0) state.launchedOrbs.splice(i, 1);
+    }
+
     // Spawners
     state.spawnOrbTimer -= dt;
     if (state.spawnOrbTimer <= 0 && state.orbs.length < 4) {
@@ -489,6 +575,40 @@
       spawnEnemy();
       const interval = Math.max(0.28, 1.05 - state.elapsed * 0.012);
       state.spawnEnemyTimer = interval;
+    }
+
+    // Air Bladders
+    for (const b of state.bladders) {
+      const ready = b.cooldown <= 0;
+      const scale = ready ? 1 + Math.sin(b.pulse) * 0.08 : 0.72;
+      ctx.save();
+      ctx.beginPath();
+      ctx.arc(b.x, b.y, b.r * scale, 0, Math.PI * 2);
+      ctx.fillStyle = ready ? "rgba(45, 212, 191, 0.25)" : "rgba(15, 45, 68, 0.45)";
+      ctx.fill();
+      ctx.lineWidth = 2.5;
+      ctx.strokeStyle = ready ? "#2dd4bf" : "rgba(148, 163, 184, 0.35)";
+      ctx.stroke();
+
+      if (ready) {
+        ctx.fillStyle = "#99f6e4";
+        ctx.beginPath();
+        ctx.arc(b.x, b.y, 6, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.restore();
+    }
+
+    // Launched Energy Orbs
+    for (const lo of state.launchedOrbs) {
+      ctx.save();
+      ctx.shadowBlur = 16;
+      ctx.shadowColor = "#2dd4bf";
+      ctx.fillStyle = "#5eead4";
+      ctx.beginPath();
+      ctx.arc(lo.x, lo.y, lo.r, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
     }
 
     // Orbs
@@ -641,6 +761,40 @@
       ctx.beginPath();
       ctx.arc(s.x, s.y, s.r, 0, Math.PI * 2);
       ctx.fill();
+    }
+
+    // Air Bladders
+    for (const b of state.bladders) {
+      const ready = b.cooldown <= 0;
+      const scale = ready ? 1 + Math.sin(b.pulse) * 0.08 : 0.72;
+      ctx.save();
+      ctx.beginPath();
+      ctx.arc(b.x, b.y, b.r * scale, 0, Math.PI * 2);
+      ctx.fillStyle = ready ? "rgba(45, 212, 191, 0.25)" : "rgba(15, 45, 68, 0.45)";
+      ctx.fill();
+      ctx.lineWidth = 2.5;
+      ctx.strokeStyle = ready ? "#2dd4bf" : "rgba(148, 163, 184, 0.35)";
+      ctx.stroke();
+
+      if (ready) {
+        ctx.fillStyle = "#99f6e4";
+        ctx.beginPath();
+        ctx.arc(b.x, b.y, 6, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.restore();
+    }
+
+    // Launched Energy Orbs
+    for (const lo of state.launchedOrbs) {
+      ctx.save();
+      ctx.shadowBlur = 16;
+      ctx.shadowColor = "#2dd4bf";
+      ctx.fillStyle = "#5eead4";
+      ctx.beginPath();
+      ctx.arc(lo.x, lo.y, lo.r, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
     }
 
     // Orbs

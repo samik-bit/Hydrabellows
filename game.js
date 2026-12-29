@@ -552,15 +552,69 @@
       }
     }
 
-    // Launched Energy Orbs
+    // Launched Energy Orbs: velocity, movement, wall & solid collisions, rebounds, energy transfer
     for (let i = state.launchedOrbs.length - 1; i >= 0; i--) {
       const lo = state.launchedOrbs[i];
       lo.x += lo.vx * dt;
       lo.y += lo.vy * dt;
       lo.life -= dt;
-      if (lo.x < lo.r || lo.x > W - lo.r) lo.vx *= -1;
-      if (lo.y < lo.r || lo.y > H - lo.r) lo.vy *= -1;
-      if (lo.life <= 0) state.launchedOrbs.splice(i, 1);
+
+      // Subtle air drag for consistent physics
+      const drag = Math.pow(0.985, dt * 60);
+      lo.vx *= drag;
+      lo.vy *= drag;
+
+      // Canvas wall collisions & rebounds
+      if (lo.x < lo.r) {
+        lo.x = lo.r;
+        lo.vx = Math.abs(lo.vx) * 0.94;
+      } else if (lo.x > W - lo.r) {
+        lo.x = W - lo.r;
+        lo.vx = -Math.abs(lo.vx) * 0.94;
+      }
+      if (lo.y < lo.r) {
+        lo.y = lo.r;
+        lo.vy = Math.abs(lo.vy) * 0.94;
+      } else if (lo.y > H - lo.r) {
+        lo.y = H - lo.r;
+        lo.vy = -Math.abs(lo.vy) * 0.94;
+      }
+
+      // Solid forge structure collisions, rebounds & energy transfer
+      for (const s of SOLID_OBJECTS) {
+        const cx = Math.max(s.x, Math.min(lo.x, s.x + s.w));
+        const cy = Math.max(s.y, Math.min(lo.y, s.y + s.h));
+        const dx = lo.x - cx;
+        const dy = lo.y - cy;
+        if (dx * dx + dy * dy < lo.r * lo.r) {
+          if (Math.abs(dx) > Math.abs(dy)) {
+            lo.vx = -lo.vx * 0.92;
+            lo.x = dx >= 0 ? s.x + s.w + lo.r : s.x - lo.r;
+          } else {
+            lo.vy = -lo.vy * 0.92;
+            lo.y = dy >= 0 ? s.y + s.h + lo.r : s.y - lo.r;
+          }
+          emitParticles(cx, cy, "#2dd4bf", 6, 90);
+          playTone(460, 0.06, "triangle", 0.04, 320);
+        }
+      }
+
+      // Energy transfer to Void Shards on impact
+      for (let j = state.enemies.length - 1; j >= 0; j--) {
+        const e = state.enemies[j];
+        if (Math.hypot(lo.x - e.x, lo.y - e.y) < lo.r + e.r) {
+          state.score += 35 * state.combo;
+          lo.vx *= 0.85;
+          lo.vy *= 0.85;
+          emitParticles(e.x, e.y, "#2dd4bf", 12, 160);
+          playTone(720, 0.09, "sine", 0.07, 480);
+          state.enemies.splice(j, 1);
+        }
+      }
+
+      if (lo.life <= 0 || Math.hypot(lo.vx, lo.vy) < 25) {
+        state.launchedOrbs.splice(i, 1);
+      }
     }
 
     // Spawners

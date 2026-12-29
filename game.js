@@ -639,6 +639,11 @@
     if (p.dashCooldown > 0) p.dashCooldown = Math.max(0, p.dashCooldown - dt);
     if (p.invuln > 0) p.invuln -= dt;
 
+    // Air bladder pressure recharges automatically over time
+    if (!chargeState.active && p.pressure < p.maxPressure) {
+      p.pressure = Math.min(p.maxPressure, p.pressure + 12 * dt);
+    }
+
     p.trail.push({ x: p.x, y: p.y, alpha: 0.65 });
     if (p.trail.length > 12) p.trail.shift();
     for (const t of p.trail) t.alpha *= 0.86;
@@ -728,11 +733,13 @@
           if (lo.bounced) {
             h.temp = Math.min(100, h.temp + 22);
             state.score += 50 * state.combo;
+            emitParticles(cx, cy, "#fb923c", 10, 130);
+            playTone(580, 0.08, "triangle", 0.06, 760);
           } else {
-            h.temp = Math.min(100, h.temp + 3);
+            // Direct hits do not activate hearths
+            emitParticles(cx, cy, "#64748b", 4, 60);
+            playTone(220, 0.05, "sine", 0.03, 180);
           }
-          emitParticles(cx, cy, lo.bounced ? "#38bdf8" : "#2dd4bf", 8, 110);
-          playTone(460, 0.06, "triangle", 0.04, 320);
         }
       }
 
@@ -805,15 +812,24 @@
       ctx.restore();
     }
 
-    // Launched Energy Orbs
+    // Launched Energy Orbs (with clear rebound indicator)
     for (const lo of state.launchedOrbs) {
       ctx.save();
-      ctx.shadowBlur = 16;
-      ctx.shadowColor = "#2dd4bf";
-      ctx.fillStyle = "#5eead4";
+      const orbColor = lo.bounced ? "#fbbf24" : "#5eead4";
+      ctx.shadowBlur = lo.bounced ? 22 : 14;
+      ctx.shadowColor = orbColor;
+      ctx.fillStyle = orbColor;
       ctx.beginPath();
       ctx.arc(lo.x, lo.y, lo.r, 0, Math.PI * 2);
       ctx.fill();
+
+      if (lo.bounced) {
+        ctx.strokeStyle = "#fef08a";
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.arc(lo.x, lo.y, lo.r + 4, 0, Math.PI * 2);
+        ctx.stroke();
+      }
       ctx.restore();
     }
 
@@ -947,28 +963,38 @@
       ctx.strokeRect(ax - 22, 0, 44, H);
     }
 
-    // Industrial forge hearths with temperature gauges
+    // Industrial forge hearths with individual temperature meters, values & state colors
     const hearthsToDraw = state.hearths.length ? state.hearths : SOLID_OBJECTS.map((s) => ({ ...s, temp: 55, safeMin: 45, safeMax: 80 }));
     for (const f of hearthsToDraw) {
       const inSafe = f.temp >= f.safeMin && f.temp <= f.safeMax;
       const overheated = f.temp > f.safeMax;
-      const borderCol = overheated ? "#f43f5e" : inSafe ? "#2dd4bf" : "#38bdf8";
+      const stateCol = overheated ? "#f43f5e" : inSafe ? "#fb923c" : "#38bdf8";
 
       ctx.fillStyle = "#0b2236";
-      ctx.strokeStyle = borderCol;
+      ctx.strokeStyle = stateCol;
       ctx.lineWidth = 2.5;
       ctx.fillRect(f.x, f.y, f.w, f.h);
       ctx.strokeRect(f.x, f.y, f.w, f.h);
 
-      ctx.fillStyle = overheated ? "rgba(244, 63, 94, 0.35)" : "rgba(34, 211, 238, 0.28)";
+      ctx.fillStyle = overheated
+        ? "rgba(244, 63, 94, 0.35)"
+        : inSafe
+        ? "rgba(251, 146, 60, 0.32)"
+        : "rgba(56, 189, 248, 0.25)";
       ctx.beginPath();
-      ctx.arc(f.x + f.w / 2, f.y + f.h / 2, 16, 0, Math.PI * 2);
+      ctx.arc(f.x + f.w / 2, f.y + f.h / 2 - 4, 14, 0, Math.PI * 2);
       ctx.fill();
 
-      // Temperature bar above each forge hearth
-      ctx.fillStyle = "rgba(2, 6, 23, 0.8)";
+      // Temperature value & required range label
+      ctx.fillStyle = "#f8fafc";
+      ctx.font = "bold 11px system-ui, sans-serif";
+      ctx.textAlign = "center";
+      ctx.fillText(`${Math.round(f.temp)}° (${f.safeMin}-${f.safeMax}°)`, f.x + f.w / 2, f.y + 14);
+
+      // Individual temperature meter
+      ctx.fillStyle = "rgba(2, 6, 23, 0.85)";
       ctx.fillRect(f.x + 8, f.y + f.h - 12, f.w - 16, 6);
-      ctx.fillStyle = borderCol;
+      ctx.fillStyle = stateCol;
       ctx.fillRect(f.x + 8, f.y + f.h - 12, ((f.w - 16) * f.temp) / 100, 6);
     }
 
@@ -1017,15 +1043,24 @@
       ctx.restore();
     }
 
-    // Launched Energy Orbs
+    // Launched Energy Orbs (with clear rebound indicator)
     for (const lo of state.launchedOrbs) {
       ctx.save();
-      ctx.shadowBlur = 16;
-      ctx.shadowColor = "#2dd4bf";
-      ctx.fillStyle = "#5eead4";
+      const orbColor = lo.bounced ? "#fbbf24" : "#5eead4";
+      ctx.shadowBlur = lo.bounced ? 22 : 14;
+      ctx.shadowColor = orbColor;
+      ctx.fillStyle = orbColor;
       ctx.beginPath();
       ctx.arc(lo.x, lo.y, lo.r, 0, Math.PI * 2);
       ctx.fill();
+
+      if (lo.bounced) {
+        ctx.strokeStyle = "#fef08a";
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.arc(lo.x, lo.y, lo.r + 4, 0, Math.PI * 2);
+        ctx.stroke();
+      }
       ctx.restore();
     }
 

@@ -173,6 +173,8 @@
     elapsed: 0,
     levelTimer: 60,
     holdTimer: 0,
+    warningText: "",
+    warningTimer: 0,
     shake: 0,
     spawnOrbTimer: 0,
     spawnEnemyTimer: 0,
@@ -269,6 +271,8 @@
     state.elapsed = 0;
     state.levelTimer = Math.max(40, 70 - (currentLevel - 1) * 5);
     state.holdTimer = 0;
+    state.warningText = "";
+    state.warningTimer = 0;
     state.shake = 0;
     state.spawnOrbTimer = 0.2;
     state.spawnEnemyTimer = 0.8;
@@ -282,6 +286,7 @@
       temp: 55,
       safeMin: 45,
       safeMax: 80,
+      overheatTimer: 0,
     }));
     state.enemies = [];
     state.particles = [];
@@ -349,8 +354,8 @@
     overlayTitle.textContent = `LEVEL ${currentLevel} COMPLETE`;
     overlaySubtitle.textContent =
       currentLevel < TOTAL_LEVELS
-        ? "All forge hearths stabilized! Next level unlocked."
-        : "You mastered all 5 levels of Hydra Bellows!";
+        ? "Victory! All forge hearths maintained safe temperature for 5.0 continuous seconds. Next level unlocked!"
+        : "Victory! You maintained all forge hearths and mastered all 5 levels of Hydra Bellows!";
     rulesSection.classList.add("hidden");
     howToPlaySection.classList.add("hidden");
     levelSelectSection.classList.add("hidden");
@@ -564,15 +569,29 @@
     if (state.levelTimer <= 0) {
       state.levelTimer = 0;
       updateHud();
-      gameOver("Time ran out before all forge hearths stabilized.");
+      gameOver("Time expired! The level timer reached 0.0s before all hearths stabilized.");
       return;
     }
 
-    // Forge hearth cooling & 5-second safe-temperature hold check
+    if (state.warningTimer > 0) {
+      state.warningTimer = Math.max(0, state.warningTimer - dt);
+    }
+
+    // Forge hearth cooling, overheat duration check & 5-second safe-temperature hold
     const coolRate = 2.4 + (currentLevel - 1) * 0.55;
     let allSafe = true;
     for (const h of state.hearths) {
       h.temp = Math.max(0, Math.min(100, h.temp - coolRate * dt));
+      if (h.temp > h.safeMax) {
+        h.overheatTimer += dt;
+        if (h.overheatTimer >= 4.0) {
+          updateHud();
+          gameOver("Overheat failure! A forge hearth remained overheated beyond its allowed duration.");
+          return;
+        }
+      } else {
+        h.overheatTimer = 0;
+      }
       if (h.temp < h.safeMin || h.temp > h.safeMax) {
         allSafe = false;
       }
@@ -867,6 +886,11 @@
         p.invuln = 0.65;
         state.combo = 1;
         state.shake = 10;
+        for (const h of state.hearths) {
+          h.temp = Math.max(0, h.temp - 6);
+        }
+        state.warningText = "WARNING: Silted Floodgate Lock hit! Energy & Hearth Heat lost!";
+        state.warningTimer = 1.8;
         emitParticles(p.x, p.y, "#f43f5e", 18, 210);
         playTone(160, 0.18, "sawtooth", 0.09, 75);
         state.enemies.splice(i, 1);
@@ -874,7 +898,7 @@
         if (p.shield <= 0) {
           p.shield = 0;
           updateHud();
-          gameOver();
+          gameOver("Too many energy losses! Your shield was depleted by Silted Floodgate Locks.");
           return;
         }
       }
@@ -1165,6 +1189,22 @@
       ctx.fill();
     }
     ctx.globalAlpha = 1;
+
+    // On-screen warning banner for Silted Floodgate Lock hits
+    if (state.warningTimer > 0 && state.warningText) {
+      ctx.save();
+      ctx.fillStyle = "rgba(244, 63, 94, 0.88)";
+      ctx.fillRect(W / 2 - 260, 18, 520, 34);
+      ctx.strokeStyle = "#fecdd3";
+      ctx.lineWidth = 1.5;
+      ctx.strokeRect(W / 2 - 260, 18, 520, 34);
+      ctx.fillStyle = "#fff1f2";
+      ctx.font = "bold 14px system-ui, sans-serif";
+      ctx.textAlign = "center";
+      ctx.fillText(state.warningText, W / 2, 40);
+      ctx.restore();
+    }
+
     ctx.restore();
   }
 

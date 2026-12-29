@@ -199,6 +199,12 @@
     if (currentLevel === 1) {
       return [{ x1: W / 2 - 70, y1: 180, x2: W / 2 + 70, y2: 180, flash: 0 }];
     }
+    if (currentLevel === 2) {
+      return [
+        { x1: W / 2 - 60, y1: 150, x2: W / 2 + 60, y2: 210, flash: 0 },
+        { x1: W / 2 - 60, y1: H - 150, x2: W / 2 + 60, y2: H - 210, flash: 0 },
+      ];
+    }
     return [
       { x1: 230, y1: 110, x2: 295, y2: 175, flash: 0 },
       { x1: W - 230, y1: 110, x2: W - 295, y2: 175, flash: 0 },
@@ -240,13 +246,19 @@
   }
   function createBladders() {
     if (currentLevel === 1) {
-      return [{ x: 340, y: H / 2, r: 24, cooldown: 0, maxCooldown: 3.5, pulse: 0 }];
+      return [{ x: 340, y: H / 2, r: 30, cooldown: 0, maxCooldown: 3.5, pulse: 0 }];
+    }
+    if (currentLevel === 2) {
+      return [
+        { x: 280, y: 190, r: 28, cooldown: 0, maxCooldown: 4.0, pulse: 0 },
+        { x: 280, y: H - 190, r: 28, cooldown: 0, maxCooldown: 4.0, pulse: 2.0 },
+      ];
     }
     return [
-      { x: 320, y: 180, r: 22, cooldown: 0, maxCooldown: 4.5, pulse: 0 },
-      { x: W - 320, y: 180, r: 22, cooldown: 0, maxCooldown: 4.5, pulse: 1.5 },
-      { x: 320, y: H - 180, r: 22, cooldown: 0, maxCooldown: 4.5, pulse: 3.0 },
-      { x: W - 320, y: H - 180, r: 22, cooldown: 0, maxCooldown: 4.5, pulse: 4.5 },
+      { x: 320, y: 180, r: 28, cooldown: 0, maxCooldown: 4.5, pulse: 0 },
+      { x: W - 320, y: 180, r: 28, cooldown: 0, maxCooldown: 4.5, pulse: 1.5 },
+      { x: 320, y: H - 180, r: 28, cooldown: 0, maxCooldown: 4.5, pulse: 3.0 },
+      { x: W - 320, y: H - 180, r: 28, cooldown: 0, maxCooldown: 4.5, pulse: 4.5 },
     ];
   }
 
@@ -275,7 +287,8 @@
     state.combo = 1;
     state.comboTimer = 0;
     state.elapsed = 0;
-    state.levelTimer = currentLevel === 1 ? 90 : Math.max(40, 70 - (currentLevel - 1) * 5);
+    state.levelTimer =
+      currentLevel === 1 ? 90 : currentLevel === 2 ? 140 : Math.max(40, 70 - (currentLevel - 1) * 5);
     state.holdTimer = 0;
     state.warningText = "";
     state.warningTimer = 0;
@@ -290,10 +303,15 @@
     const hearthTemplates =
       currentLevel === 1
         ? [{ x: W - 260, y: H / 2 - 55, w: 160, h: 110 }]
+        : currentLevel === 2
+        ? [
+            { x: W - 220, y: 120, w: 110, h: 80 },
+            { x: W - 220, y: H - 200, w: 110, h: 80 },
+          ]
         : SOLID_OBJECTS;
     state.hearths = hearthTemplates.map((s) => ({
       ...s,
-      temp: 55,
+      temp: 35,
       safeMin: 45,
       safeMax: 80,
       overheatTimer: 0,
@@ -550,6 +568,8 @@
   function updateHud() {
     if (currentLevel === 1) {
       levelEl.textContent = "1/5 Calm Delta";
+    } else if (currentLevel === 2) {
+      levelEl.textContent = "2/5 Split Current";
     } else {
       levelEl.textContent = `${currentLevel}/${TOTAL_LEVELS}`;
     }
@@ -591,8 +611,9 @@
       state.warningTimer = Math.max(0, state.warningTimer - dt);
     }
 
-    // Forge hearth cooling, overheat duration check & 5-second safe-temperature hold
-    const coolRate = currentLevel === 1 ? 1.2 : 2.4 + (currentLevel - 1) * 0.55;
+    // Forge hearth cooling, overheat duration check & safe-temperature hold
+    const coolRate = currentLevel === 1 ? 2.2 : currentLevel === 2 ? 2.8 : 2.4 + (currentLevel - 1) * 0.55;
+    const requiredHold = currentLevel === 2 ? 6.0 : 5.0;
     let allSafe = true;
     for (const h of state.hearths) {
       h.temp = Math.max(0, Math.min(100, h.temp - coolRate * dt));
@@ -612,8 +633,8 @@
     }
     if (allSafe) {
       state.holdTimer += dt;
-      if (state.holdTimer >= 5.0) {
-        state.holdTimer = 5.0;
+      if (state.holdTimer >= requiredHold) {
+        state.holdTimer = requiredHold;
         updateHud();
         levelComplete();
         return;
@@ -802,8 +823,9 @@
     }
 
     if (currentLevel > 1) {
+      const maxEnemies = currentLevel === 2 ? 1 : 99;
       state.spawnEnemyTimer -= dt;
-      if (state.spawnEnemyTimer <= 0) {
+      if (state.spawnEnemyTimer <= 0 && state.enemies.length < maxEnemies) {
         spawnEnemy();
         const interval = Math.max(0.28, 1.05 - state.elapsed * 0.012);
         state.spawnEnemyTimer = interval;
@@ -942,65 +964,21 @@
       ctx.translate(sx, sy);
     }
 
-    // Background: deep blue-teal fantasy basin
-    const bgGrad = ctx.createLinearGradient(0, 0, 0, H);
-    bgGrad.addColorStop(0, "#04121f");
-    bgGrad.addColorStop(0.5, "#061d2e");
-    bgGrad.addColorStop(1, "#04101a");
-    ctx.fillStyle = bgGrad;
+    // Clean, neat blue-teal background without distracting water/arch clutter
+    ctx.fillStyle = "#05111d";
     ctx.fillRect(0, 0, W, H);
 
-    // Braided delta aqueduct & flowing water canals
-    const flow = (performance.now() * 0.04) % 80;
-    const canalPaths = [
-      (yOff) => {
-        ctx.moveTo(0, H * 0.28 + yOff);
-        ctx.bezierCurveTo(W * 0.28, H * 0.14 + yOff, W * 0.55, H * 0.42 + yOff, W, H * 0.26 + yOff);
-      },
-      (yOff) => {
-        ctx.moveTo(0, H * 0.52 + yOff);
-        ctx.bezierCurveTo(W * 0.32, H * 0.68 + yOff, W * 0.68, H * 0.34 + yOff, W, H * 0.56 + yOff);
-      },
-      (yOff) => {
-        ctx.moveTo(0, H * 0.76 + yOff);
-        ctx.bezierCurveTo(W * 0.35, H * 0.62 + yOff, W * 0.7, H * 0.86 + yOff, W, H * 0.74 + yOff);
-      },
-    ];
-
-    for (const drawPath of canalPaths) {
-      // Aqueduct stone rim
-      ctx.beginPath();
-      drawPath(0);
-      ctx.strokeStyle = "rgba(15, 45, 68, 0.9)";
-      ctx.lineWidth = 44;
-      ctx.stroke();
-
-      // Flowing teal water canal
-      ctx.beginPath();
-      drawPath(0);
-      ctx.strokeStyle = "rgba(13, 148, 136, 0.38)";
-      ctx.lineWidth = 30;
-      ctx.stroke();
-
-      // Animated water current streaks
+    // Split canal lanes divider for Level 2
+    if (currentLevel === 2) {
       ctx.save();
+      ctx.strokeStyle = "rgba(56, 189, 248, 0.25)";
+      ctx.lineWidth = 2;
+      ctx.setLineDash([12, 12]);
       ctx.beginPath();
-      drawPath(0);
-      ctx.strokeStyle = "rgba(45, 212, 191, 0.42)";
-      ctx.lineWidth = 4;
-      ctx.setLineDash([24, 56]);
-      ctx.lineDashOffset = -flow;
+      ctx.moveTo(180, H / 2);
+      ctx.lineTo(W - 80, H / 2);
       ctx.stroke();
       ctx.restore();
-    }
-
-    // Aqueduct bridge arches
-    ctx.fillStyle = "rgba(14, 38, 58, 0.75)";
-    ctx.strokeStyle = "rgba(56, 189, 248, 0.22)";
-    ctx.lineWidth = 2;
-    for (let ax = 160; ax < W; ax += 320) {
-      ctx.fillRect(ax - 22, 0, 44, H);
-      ctx.strokeRect(ax - 22, 0, 44, H);
     }
 
     // Industrial forge hearths with individual temperature meters, values & state colors

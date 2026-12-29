@@ -87,6 +87,12 @@
     if (code === "KeyP" && (state.status === "playing" || state.status === "paused")) {
       togglePause();
     }
+    if (code === "KeyR" && (state.status === "playing" || state.status === "gameover")) {
+      startGame();
+    }
+    if (code === "Escape" && (state.status === "playing" || state.status === "paused" || state.status === "gameover")) {
+      showLevelSelect();
+    }
     if ((code === "Space" || code === "ShiftLeft" || code === "ShiftRight") && state.status === "playing") {
       triggerDash();
     }
@@ -196,6 +202,36 @@
     }
   }
 
+  // Solid industrial forge structures (player cannot pass through)
+  const SOLID_OBJECTS = [
+    { x: 110, y: 120, w: 96, h: 68 },
+    { x: W - 206, y: 120, w: 96, h: 68 },
+    { x: 110, y: H - 188, w: 96, h: 68 },
+    { x: W - 206, y: H - 188, w: 96, h: 68 },
+  ];
+
+  function resolveCircleRect(circle, rect) {
+    const closestX = Math.max(rect.x, Math.min(circle.x, rect.x + rect.w));
+    const closestY = Math.max(rect.y, Math.min(circle.y, rect.y + rect.h));
+    const dx = circle.x - closestX;
+    const dy = circle.y - closestY;
+    const distSq = dx * dx + dy * dy;
+
+    if (distSq < circle.r * circle.r) {
+      const dist = Math.sqrt(distSq) || 0.001;
+      const overlap = circle.r - dist;
+      circle.x += (dx / dist) * overlap;
+      circle.y += (dy / dist) * overlap;
+    }
+  }
+
+  function unlockNextLevel() {
+    if (currentLevel >= unlockedLevel && currentLevel < TOTAL_LEVELS) {
+      unlockedLevel = currentLevel + 1;
+      localStorage.setItem(UNLOCKED_KEY, String(unlockedLevel));
+    }
+  }
+
   function gameOver() {
     state.status = "gameover";
     if (state.score > bestScore) {
@@ -203,11 +239,16 @@
       localStorage.setItem(BEST_KEY, String(bestScore));
       bestEl.textContent = bestScore;
     }
-    overlayTitle.textContent = "SHIELD DEPLETED";
-    overlaySubtitle.textContent = "The void overwhelmed your ship.";
-    finalStatsEl.textContent = `Final Score: ${Math.floor(state.score)}  •  Best: ${bestScore}  •  Survived: ${state.elapsed.toFixed(1)}s`;
+    overlayTitle.textContent = `LEVEL ${currentLevel} FAILED`;
+    overlaySubtitle.textContent = "The void overwhelmed your ship. Retry this level!";
+    rulesSection.classList.add("hidden");
+    howToPlaySection.classList.add("hidden");
+    levelSelectSection.classList.add("hidden");
+    finalStatsEl.textContent = `Score: ${Math.floor(state.score)}  •  Best: ${bestScore}  •  Survived: ${state.elapsed.toFixed(1)}s`;
     finalStatsEl.classList.remove("hidden");
-    startBtn.textContent = "PLAY AGAIN";
+    startBtn.textContent = `RETRY LEVEL ${currentLevel}`;
+    startBtn.classList.remove("hidden");
+    backToMenuBtn.classList.remove("hidden");
     overlay.classList.add("visible");
     playTone(180, 0.35, "sawtooth", 0.1, 60);
   }
@@ -412,11 +453,21 @@
       my /= len;
     }
 
-    const activeSpeed = p.dashTimer > 0 ? p.speed * 2.5 : p.speed;
-    p.vx = mx * activeSpeed;
-    p.vy = my * activeSpeed;
+    const targetSpeed = p.dashTimer > 0 ? p.speed * 2.5 : p.speed;
+    const targetVx = mx * targetSpeed;
+    const targetVy = my * targetSpeed;
+    const accel = Math.min(1, dt * 14);
+    p.vx += (targetVx - p.vx) * accel;
+    p.vy += (targetVy - p.vy) * accel;
+
     p.x = Math.max(p.r, Math.min(W - p.r, p.x + p.vx * dt));
     p.y = Math.max(p.r, Math.min(H - p.r, p.y + p.vy * dt));
+
+    for (const solid of SOLID_OBJECTS) {
+      resolveCircleRect(p, solid);
+    }
+    p.x = Math.max(p.r, Math.min(W - p.r, p.x));
+    p.y = Math.max(p.r, Math.min(H - p.r, p.y));
 
     if (p.dashTimer > 0) p.dashTimer -= dt;
     if (p.dashCooldown > 0) p.dashCooldown = Math.max(0, p.dashCooldown - dt);
@@ -571,13 +622,7 @@
     }
 
     // Industrial forge structures (stone/iron platforms with glowing teal-amber cores)
-    const forges = [
-      { x: 110, y: 120, w: 96, h: 68 },
-      { x: W - 206, y: 120, w: 96, h: 68 },
-      { x: 110, y: H - 188, w: 96, h: 68 },
-      { x: W - 206, y: H - 188, w: 96, h: 68 },
-    ];
-    for (const f of forges) {
+    for (const f of SOLID_OBJECTS) {
       ctx.fillStyle = "#0b2236";
       ctx.strokeStyle = "rgba(45, 212, 191, 0.45)";
       ctx.lineWidth = 2;

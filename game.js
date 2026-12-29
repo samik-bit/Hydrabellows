@@ -862,6 +862,31 @@
         ctx.fill();
         ctx.restore();
       }
+
+      // Mouse-based aiming guide & charge indicator
+      if (state.status === "playing") {
+        const aimAngle = Math.atan2(pointer.y - p.y, pointer.x - p.x);
+        const guideLen = chargeState.active ? 55 + chargeState.power * 75 : 46;
+        const gx = p.x + Math.cos(aimAngle) * guideLen;
+        const gy = p.y + Math.sin(aimAngle) * guideLen;
+        const canLaunch = p.pressure >= LAUNCH_PRESSURE_COST;
+
+        ctx.save();
+        ctx.setLineDash([5, 5]);
+        ctx.strokeStyle = canLaunch ? "rgba(45, 212, 191, 0.75)" : "rgba(244, 63, 94, 0.65)";
+        ctx.lineWidth = chargeState.active ? 2.5 : 1.5;
+        ctx.beginPath();
+        ctx.moveTo(p.x + Math.cos(aimAngle) * (p.r + 4), p.y + Math.sin(aimAngle) * (p.r + 4));
+        ctx.lineTo(gx, gy);
+        ctx.stroke();
+
+        ctx.setLineDash([]);
+        ctx.fillStyle = canLaunch ? "#2dd4bf" : "#f43f5e";
+        ctx.beginPath();
+        ctx.arc(gx, gy, chargeState.active ? 4 + chargeState.power * 3 : 3.5, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      }
     }
 
     // Particles

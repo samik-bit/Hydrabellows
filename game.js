@@ -185,10 +185,51 @@
     orbs: [],
     launchedOrbs: [],
     bladders: [],
+    bumpers: [],
     enemies: [],
     particles: [],
   };
 
+  function createBumpers() {
+    return [
+      { x1: 230, y1: 110, x2: 295, y2: 175, flash: 0 },
+      { x1: W - 230, y1: 110, x2: W - 295, y2: 175, flash: 0 },
+      { x1: 230, y1: H - 110, x2: 295, y2: H - 175, flash: 0 },
+      { x1: W - 230, y1: H - 110, x2: W - 295, y2: H - 175, flash: 0 },
+      { x1: W / 2 - 65, y1: 155, x2: W / 2 + 65, y2: 155, flash: 0 },
+      { x1: W / 2 - 65, y1: H - 155, x2: W / 2 + 65, y2: H - 155, flash: 0 },
+    ];
+  }
+
+  function reflectOrbOffBumper(orb, bumper) {
+    const abx = bumper.x2 - bumper.x1;
+    const aby = bumper.y2 - bumper.y1;
+    const abLenSq = abx * abx + aby * aby || 1;
+    const t = Math.max(0, Math.min(1, ((orb.x - bumper.x1) * abx + (orb.y - bumper.y1) * aby) / abLenSq));
+    const cx = bumper.x1 + t * abx;
+    const cy = bumper.y1 + t * aby;
+    const dx = orb.x - cx;
+    const dy = orb.y - cy;
+    const dist = Math.hypot(dx, dy);
+    const hitRadius = orb.r + 6;
+
+    if (dist < hitRadius && dist > 0.0001) {
+      const nx = dx / dist;
+      const ny = dy / dist;
+      const dot = orb.vx * nx + orb.vy * ny;
+      if (dot < 0) {
+        orb.vx = (orb.vx - 2 * dot * nx) * 1.06;
+        orb.vy = (orb.vy - 2 * dot * ny) * 1.06;
+        orb.x = cx + nx * hitRadius;
+        orb.y = cy + ny * hitRadius;
+        orb.bounced = true;
+        bumper.flash = 0.25;
+        state.score += 15 * state.combo;
+        emitParticles(cx, cy, "#38bdf8", 10, 150);
+        playTone(680, 0.08, "triangle", 0.07, 940);
+      }
+    }
+  }
   function createBladders() {
     return [
       { x: 320, y: 180, r: 22, cooldown: 0, maxCooldown: 4.5, pulse: 0 },
@@ -230,6 +271,7 @@
     state.orbs = [];
     state.launchedOrbs = [];
     state.bladders = createBladders();
+    state.bumpers = createBumpers();
     state.enemies = [];
     state.particles = [];
     chargeState.active = false;
@@ -537,6 +579,21 @@
       chargeState.power = Math.min(1, chargeState.power + dt * 1.1);
     }
 
+    // Angled Bumpers
+    for (const bmp of state.bumpers) {
+      ctx.save();
+      ctx.lineCap = "round";
+      ctx.shadowBlur = bmp.flash > 0 ? 22 : 10;
+      ctx.shadowColor = "#38bdf8";
+      ctx.strokeStyle = bmp.flash > 0 ? "#e0f2fe" : "#38bdf8";
+      ctx.lineWidth = 10;
+      ctx.beginPath();
+      ctx.moveTo(bmp.x1, bmp.y1);
+      ctx.lineTo(bmp.x2, bmp.y2);
+      ctx.stroke();
+      ctx.restore();
+    }
+
     // Air Bladders: recharge pressure when player touches an inflated bladder
     for (const b of state.bladders) {
       b.pulse += dt * 3;
@@ -580,6 +637,12 @@
         lo.vy = -Math.abs(lo.vy) * 0.94;
       }
 
+      // Angled bumper collisions & redirection
+      for (const bmp of state.bumpers) {
+        if (bmp.flash > 0) bmp.flash = Math.max(0, bmp.flash - dt);
+        reflectOrbOffBumper(lo, bmp);
+      }
+
       // Solid forge structure collisions, rebounds & energy transfer
       for (const s of SOLID_OBJECTS) {
         const cx = Math.max(s.x, Math.min(lo.x, s.x + s.w));
@@ -594,7 +657,10 @@
             lo.vy = -lo.vy * 0.92;
             lo.y = dy >= 0 ? s.y + s.h + lo.r : s.y - lo.r;
           }
-          emitParticles(cx, cy, "#2dd4bf", 6, 90);
+          if (lo.bounced) {
+            state.score += 50 * state.combo;
+          }
+          emitParticles(cx, cy, lo.bounced ? "#38bdf8" : "#2dd4bf", 8, 110);
           playTone(460, 0.06, "triangle", 0.04, 320);
         }
       }
@@ -629,6 +695,21 @@
       spawnEnemy();
       const interval = Math.max(0.28, 1.05 - state.elapsed * 0.012);
       state.spawnEnemyTimer = interval;
+    }
+
+    // Angled Bumpers
+    for (const bmp of state.bumpers) {
+      ctx.save();
+      ctx.lineCap = "round";
+      ctx.shadowBlur = bmp.flash > 0 ? 22 : 10;
+      ctx.shadowColor = "#38bdf8";
+      ctx.strokeStyle = bmp.flash > 0 ? "#e0f2fe" : "#38bdf8";
+      ctx.lineWidth = 10;
+      ctx.beginPath();
+      ctx.moveTo(bmp.x1, bmp.y1);
+      ctx.lineTo(bmp.x2, bmp.y2);
+      ctx.stroke();
+      ctx.restore();
     }
 
     // Air Bladders
@@ -815,6 +896,21 @@
       ctx.beginPath();
       ctx.arc(s.x, s.y, s.r, 0, Math.PI * 2);
       ctx.fill();
+    }
+
+    // Angled Bumpers
+    for (const bmp of state.bumpers) {
+      ctx.save();
+      ctx.lineCap = "round";
+      ctx.shadowBlur = bmp.flash > 0 ? 22 : 10;
+      ctx.shadowColor = "#38bdf8";
+      ctx.strokeStyle = bmp.flash > 0 ? "#e0f2fe" : "#38bdf8";
+      ctx.lineWidth = 10;
+      ctx.beginPath();
+      ctx.moveTo(bmp.x1, bmp.y1);
+      ctx.lineTo(bmp.x2, bmp.y2);
+      ctx.stroke();
+      ctx.restore();
     }
 
     // Air Bladders

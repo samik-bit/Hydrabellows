@@ -119,6 +119,11 @@
   function launchEnergyOrb() {
     const p = state.player;
     if (!p) return;
+    if (state.launchedOrbs.length > 0) {
+      // Only one air pressure bubble can exist at a time
+      playTone(140, 0.08, "square", 0.04, 110);
+      return;
+    }
     if (p.pressure < LAUNCH_PRESSURE_COST) {
       // Insufficient pressure: prevent launch and give feedback
       emitParticles(p.x, p.y, "#f43f5e", 8, 90);
@@ -715,21 +720,33 @@
       my /= len;
     }
 
-    const targetSpeed = p.dashTimer > 0 ? p.speed * 2.5 : p.speed;
-    const targetVx = mx * targetSpeed;
-    const targetVy = my * targetSpeed;
-    const accel = Math.min(1, dt * 14);
-    p.vx += (targetVx - p.vx) * accel;
-    p.vy += (targetVy - p.vy) * accel;
+    const hasActiveBubble = state.launchedOrbs.length > 0;
+    if (hasActiveBubble) {
+      // After the bubble is released, WASD / Arrow keys steer the bubble itself
+      const orb = state.launchedOrbs[0];
+      const steerAccel = 420;
+      orb.vx += mx * steerAccel * dt;
+      orb.vy += my * steerAccel * dt;
+      p.vx *= 0.85;
+      p.vy *= 0.85;
+    } else {
+      // Before a bubble is launched, WASD / Arrow keys move the player / air bladder
+      const targetSpeed = p.dashTimer > 0 ? p.speed * 2.5 : p.speed;
+      const targetVx = mx * targetSpeed;
+      const targetVy = my * targetSpeed;
+      const accel = Math.min(1, dt * 14);
+      p.vx += (targetVx - p.vx) * accel;
+      p.vy += (targetVy - p.vy) * accel;
 
-    p.x = Math.max(p.r, Math.min(W - p.r, p.x + p.vx * dt));
-    p.y = Math.max(p.r, Math.min(H - p.r, p.y + p.vy * dt));
+      p.x = Math.max(p.r, Math.min(W - p.r, p.x + p.vx * dt));
+      p.y = Math.max(p.r, Math.min(H - p.r, p.y + p.vy * dt));
 
-    for (const solid of state.hearths) {
-      resolveCircleRect(p, solid);
+      for (const solid of state.hearths) {
+        resolveCircleRect(p, solid);
+      }
+      p.x = Math.max(p.r, Math.min(W - p.r, p.x));
+      p.y = Math.max(p.r, Math.min(H - p.r, p.y));
     }
-    p.x = Math.max(p.r, Math.min(W - p.r, p.x));
-    p.y = Math.max(p.r, Math.min(H - p.r, p.y));
 
     if (p.dashTimer > 0) p.dashTimer -= dt;
     if (p.dashCooldown > 0) p.dashCooldown = Math.max(0, p.dashCooldown - dt);

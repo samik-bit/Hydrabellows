@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Aether Drift — 2D HTML5 Canvas Game</title>
+  <title>Hydra Bellows — 2D HTML5 Canvas Game</title>
   <link rel="stylesheet" href="style.css" />
 </head>
 <body>
@@ -37,11 +37,11 @@
     </header>
 
     <main class="canvas-wrap">
-      <canvas id="gameCanvas" width="900" height="560"></canvas>
+      <canvas id="gameCanvas" width="960" height="540"></canvas>
 
       <div id="overlay" class="overlay visible">
         <div class="overlay-card">
-          <h1 id="overlayTitle">AETHER DRIFT</h1>
+          <h1 id="overlayTitle">HYDRA BELLOWS</h1>
           <p id="overlaySubtitle">
             Collect glowing <strong>Aether Orbs</strong> to build your combo.
             Dodge incoming <strong>Void Shards</strong>.
@@ -72,8 +72,14 @@
             </div>
           </div>
 
+          <div id="levelSelectSection" class="level-select hidden">
+            <h2>Select Level</h2>
+            <div id="levelGrid" class="level-grid"></div>
+          </div>
+
           <p id="finalStats" class="final-stats hidden"></p>
           <button id="startBtn" class="primary-btn" type="button">START GAME</button>
+          <button id="backToMenuBtn" class="secondary-btn hidden" type="button">BACK TO MENU</button>
         </div>
       </div>
     </main>

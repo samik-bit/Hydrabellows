@@ -14,12 +14,22 @@
   const overlay = document.getElementById("overlay");
   const overlayTitle = document.getElementById("overlayTitle");
   const overlaySubtitle = document.getElementById("overlaySubtitle");
+  const rulesSection = document.getElementById("rulesSection");
+  const howToPlaySection = document.getElementById("howToPlaySection");
+  const levelSelectSection = document.getElementById("levelSelectSection");
+  const levelGrid = document.getElementById("levelGrid");
   const finalStatsEl = document.getElementById("finalStats");
   const startBtn = document.getElementById("startBtn");
+  const backToMenuBtn = document.getElementById("backToMenuBtn");
 
   const W = canvas.width;
   const H = canvas.height;
-  const BEST_KEY = "aether_drift_best_v1";
+  const BEST_KEY = "hydra_bellows_best_v1";
+  const UNLOCKED_KEY = "hydra_bellows_unlocked_level_v1";
+  const TOTAL_LEVELS = 5;
+
+  let unlockedLevel = Math.max(1, Math.min(TOTAL_LEVELS, Number(localStorage.getItem(UNLOCKED_KEY) || 1)));
+  let currentLevel = 1;
 
   let bestScore = Number(localStorage.getItem(BEST_KEY) || 0);
   bestEl.textContent = bestScore;
@@ -202,13 +212,67 @@
     playTone(180, 0.35, "sawtooth", 0.1, 60);
   }
 
+  function renderLevelSelect() {
+    levelGrid.innerHTML = "";
+    for (let lvl = 1; lvl <= TOTAL_LEVELS; lvl++) {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      const isUnlocked = lvl <= unlockedLevel;
+      btn.className = isUnlocked ? "level-btn" : "level-btn locked";
+      btn.disabled = !isUnlocked;
+
+      if (isUnlocked) {
+        btn.innerHTML = `<span>LVL ${lvl}</span><span>▶</span>`;
+        btn.addEventListener("click", () => {
+          currentLevel = lvl;
+          startGame();
+        });
+      } else {
+        btn.innerHTML = `<span>LVL ${lvl}</span><span class="level-lock">🔒</span>`;
+      }
+      levelGrid.appendChild(btn);
+    }
+  }
+
+  function showMenu() {
+    state.status = "menu";
+    overlayTitle.textContent = "HYDRA BELLOWS";
+    overlaySubtitle.innerHTML = "Collect glowing <strong>Aether Orbs</strong> to build your combo. Dodge incoming <strong>Void Shards</strong>.";
+    rulesSection.classList.remove("hidden");
+    howToPlaySection.classList.remove("hidden");
+    levelSelectSection.classList.add("hidden");
+    finalStatsEl.classList.add("hidden");
+    startBtn.textContent = "START GAME";
+    startBtn.classList.remove("hidden");
+    backToMenuBtn.classList.add("hidden");
+    overlay.classList.add("visible");
+  }
+
+  function showLevelSelect() {
+    state.status = "levelselect";
+    overlayTitle.textContent = "HYDRA BELLOWS";
+    overlaySubtitle.textContent = "Choose an unlocked level to begin.";
+    rulesSection.classList.add("hidden");
+    howToPlaySection.classList.add("hidden");
+    levelSelectSection.classList.remove("hidden");
+    finalStatsEl.classList.add("hidden");
+    startBtn.classList.add("hidden");
+    backToMenuBtn.classList.remove("hidden");
+    renderLevelSelect();
+    overlay.classList.add("visible");
+  }
+
   startBtn.addEventListener("click", () => {
     if (state.status === "paused") {
       togglePause();
+    } else if (state.status === "menu") {
+      showLevelSelect();
     } else {
       startGame();
     }
   });
+
+  backToMenuBtn.addEventListener("click", showMenu);
 
   function triggerDash() {
     const p = state.player;
